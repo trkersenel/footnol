@@ -16,24 +16,34 @@ discovery is the goal.
 AI Tactical Assistant (evidence-based answers built on the modules above; no LLM until there is real
 analysis for it to explain).
 
-## Current stage: Day 1 (foundation)
+## Current stage: Day 2 (season intelligence and possession sequences)
 
-What exists and has been executed and verified:
+**Day 2** (all numbers in [docs/SEASON_ANALYSIS.md](docs/SEASON_ANALYSIS.md) and [docs/DAY2_REPORT.md](docs/DAY2_REPORT.md)):
 
-* A reusable **StatsBomb loader**: lazy download, local cache, 62-column internal schema, raw JSON
-  always accessible, validation that reports instead of silently dropping data.
-* **Team and player metrics** with documented definitions: passes and completion, shots on target,
-  goals (incl. own goals), xG, assists, key passes, two possession estimates, minutes from events.
-  Goals reconcile with official scores, and pass/shot/xG totals match `mplsoccer`'s independent parser.
-* **Pitch visualisations:** pass map, shot map, event-location heatmap, passing network, with the
-  coordinate orientation **verified on the data** before plotting.
-* **Tracking exploration** (Metrica, kept separate): format, 25 Hz frames, half-time side switch,
-  event-tracking sync check, a continuous tracking heatmap.
-* 63 unit tests and two executed notebooks.
+* **Idempotent season pipeline:** matches discovered from metadata, one match in memory at a time,
+  per-match Parquet tables plus a manifest, resumable and validated. **All 380 Premier League 2015/16
+  matches** are processed, including Arsenal's 38; goals equal the official score in every match.
+* **Team & Player Intelligence v1:** Arsenal W20 D11 L7, 65-36, xG 65.1 vs 33.6 against; per-90
+  metrics on an event-derived minutes basis; league percentiles (per-match rates, all 20 teams).
+  Passes, completed passes, shots and xG are identical to mplsoccer's independent parser in 76/76 rows.
+* **Possession sequences:** 71,503 possessions (StatsBomb ids, documented edge cases, six outcome
+  classes, exact reconciliation of shots and xG), the first descriptive tactical analysis
+  (eight questions, five figures) and a reproducible **feature table** for pattern discovery
+  ([research note](docs/RESEARCH_NOTE_PATTERN_DISCOVERY.md)). No clustering has been run yet.
+
+**Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
+heatmap, passing network, Metrica tracking exploration.
+
+105 unit tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
 StatsBomb data for Arsenal from 2025 or later**; see [the dataset report](docs/DATASET_EXPLORATION.md).
+
+<p>
+<img src="docs/images/league_percentiles_arsenal_2_27.png" width="48%" alt="Arsenal vs the 2015/16 Premier League">
+<img src="docs/images/possession_progression_arsenal.png" width="48%" alt="How far Arsenal possessions progress">
+</p>
 
 <p>
 <img src="docs/images/shot_map_arsenal_3754171.png" width="48%" alt="Arsenal shot map vs Manchester United">
@@ -76,11 +86,29 @@ Setup tips (learned on the M1):
 * Optional: [`uv`](https://docs.astral.sh/uv/) does the same faster (`uv venv --python 3.11 .venv`,
   `uv pip install -r requirements-dev.txt -e .`).
 
-`requirements.txt` holds runtime pins (numpy, pandas, matplotlib, mplsoccer); `requirements-dev.txt`
-adds pytest and Jupyter Notebook. `pip install -e .` makes `import footnol` work from scripts, tests
+`requirements.txt` holds runtime pins (numpy, pandas, matplotlib, mplsoccer, pyarrow for Parquet);
+`requirements-dev.txt` adds pytest, Ruff and Jupyter Notebook. `pip install -e .` makes `import footnol` work from scripts, tests
 and notebooks.
 
-## Run the first analysis
+## Run the analysis
+
+Day 2 (season level):
+
+```bash
+python scripts/process_season.py
+python scripts/process_season.py --all-teams
+python scripts/validate_season.py
+python scripts/season_report.py
+python scripts/possession_analysis.py
+python scripts/build_features.py
+```
+
+1. Arsenal's 38 matches (idempotent; re-runs skip finished matches).
+2. All 380 matches for the league baseline (~1.1 GB raw JSON downloaded once, ~2.5 min processing).
+3. Independent cross-check against mplsoccer (downloads the events again).
+4. Team, player and league report; 5. possession analysis + figures; 6. feature dataset.
+
+Day 1:
 
 ```bash
 python scripts/statsbomb_coverage.py --verify-files
@@ -120,8 +148,9 @@ footnol/
 ├── src/footnol/
 │   ├── paths.py
 │   ├── data/          loader.py (StatsBomb) · metrica.py (tracking) · download.py
-│   ├── analytics/     basic_metrics.py
-│   └── visualization/ pitch.py
+│   ├── pipeline/      season.py (idempotent per-match processing)
+│   ├── analytics/     basic_metrics.py · possessions.py · season.py · possession_analysis.py · features.py
+│   └── visualization/ pitch.py · possessions.py
 └── tests/                     # loader, metrics, pitch/coordinates, Metrica parser
 ```
 
@@ -134,6 +163,10 @@ selection), `scripts/` (reproducible runs outside notebooks), `data/raw/metrica/
 
 | Document | Content |
 |---|---|
+| [docs/DAY2_REPORT.md](docs/DAY2_REPORT.md) | Day 2 report: coverage, season metrics, possessions, tests, open issues |
+| [docs/SEASON_ANALYSIS.md](docs/SEASON_ANALYSIS.md) | season pipeline, Team/Player Intelligence v1, league baseline, possession answers |
+| [docs/POSSESSION_METHODOLOGY.md](docs/POSSESSION_METHODOLOGY.md) | possession segmentation, edge cases, features, outcomes, validation |
+| [docs/RESEARCH_NOTE_PATTERN_DISCOVERY.md](docs/RESEARCH_NOTE_PATTERN_DISCOVERY.md) | feature design and the next (clustering) experiment |
 | [docs/DAY1_REPORT.md](docs/DAY1_REPORT.md) | Day 1 engineering report: results, problems, next steps |
 | [docs/DATASET_EXPLORATION.md](docs/DATASET_EXPLORATION.md) | StatsBomb coverage, Arsenal decision, schema, orientation check, limitations |
 | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | internal schema, metric definitions, coordinate conventions, missing data |

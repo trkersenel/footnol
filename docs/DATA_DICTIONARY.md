@@ -148,3 +148,45 @@ Index `frame` (25 Hz). Columns: `period`, `time_s`, then `<Home|Away>_<jersey>_x
 `ball_x`, `ball_y`. A player's columns are NaN while he is not on the pitch. Events
 (`read_events`): `team, type, subtype, period, start_frame, start_time_s, end_frame, end_time_s,
 from, to, start_x, start_y, end_x, end_y` (same normalised coordinates, synchronised by frame).
+
+## 8. Processed season tables (Day 2)
+
+Written per match by `footnol.pipeline.season` to
+`data/processed/statsbomb/competition_<cid>_season_<sid>/<table>/<match_id>.parquet` (Parquet keeps the
+dtypes above, including nullable integers and NaN vs 0).
+
+| Table | Rows | Content |
+|---|---|---|
+| `events` | one per event | the 62-column event schema (section 2) |
+| `lineups` | one per player on the team sheet | section 3 |
+| `team_match` | 2 per match | `team_match_summary`: passes, completed, completion %, shots, on target, shot goals, own goals for, goals, xG, npxG, two possession estimates |
+| `player_match` | one per player who appeared | `player_match_summary`: minutes (events), passes, completed, shots, on target, goals, assists, key passes, chances created, xG, main position |
+| `possessions` | one per playable possession | 45 columns, defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
+| `manifests/<match_id>.json` | one per match | pipeline version, raw file sizes, validation warnings, possession validation, summary |
+| `match_summary.csv` | one per match | match_id, match_date, home/away team, home/away score (official), n_events, n_passes, n_completed_passes, n_shots, total_xg (both teams), n_possessions, clock_anomalies, validation_warnings, status (`processed`, `skipped_up_to_date`, `failed`), error |
+
+## 9. Season metrics (`footnol.analytics.season`)
+
+| Output | Definition |
+|---|---|
+| `team_match_results` | `team_match` + official result (`result` W/D/L, `points`, `goals_for/against`, `venue`, `opponent`) + opponent's shots/xG (`opp_*`). Raises if event goals ≠ official score |
+| `league_table` | per team: matches, W/D/L, points, goals, shots (for/against), xG (for/against), npxG, passes, completed, `pass_completion_pct` (season ratio), `avg_possession_*` (mean of per-match estimates), `*_per_match` rates, `xg_difference_per_match` |
+| `league_percentiles` | `value`, `league_median`, `rank` (1 = best), `of`, `percentile` (% of *other* teams strictly worse), `direction` (`higher is better`, `lower is better`, `style: higher = more`) |
+| `player_season_summary` | `appearances` (matches with minutes > 0), `matches_minutes_unknown`, `minutes`, season sums, `pass_completion_pct`, `<metric>_per90` (NaN if minutes are 0 or unknown), `meets_min_minutes` (≥ 900), `goals_minus_xg` |
+
+## 10. Possession feature dataset (`footnol.analytics.features`)
+
+`data/processed/features/possession_features_<cid>_<sid>.parquet` + `.json` (column groups, versions,
+missing-value counts). One row per possession; column groups:
+
+| Group | Columns | Clustering |
+|---|---|---|
+| ids | match_id, possession, team, period, start_clock_s | never |
+| numerical | start_x, start_y, n_passes, n_completed_passes, `pass_completion_ratio`, `forward_pass_ratio`, duration_s, net_progression_x, width_y, n_players, n_carries, n_dribbles | yes |
+| categorical | start_zone, `start_third`, play_pattern, start_event_type, from_restart, is_counter | describe / stratify |
+| outcome-adjacent | end_x, end_y, end_zone, max_x, `furthest_third` | excluded by default (encode the outcome) |
+| labels | outcome, end_reason, has_shot, has_goal, n_shots, xg, reached_attacking_third | never |
+
+`pass_completion_ratio` = completed / attempts and `forward_pass_ratio` = forward / attempts are **NaN when
+there are no passes**. `clustering_matrix` applies log1p to counts and duration, z-scores every column, sets
+undefined ratios to the mean (0), adds a `no_passes` flag, and refuses label or outcome-adjacent columns.

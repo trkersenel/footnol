@@ -19,6 +19,9 @@ SHOWCASE = [
     "pass_map_ozil_3754171.png",
     "event_heatmap_ozil_3754171.png",
     "tracking_heatmap_metrica_game1_home_7.png",
+    "league_percentiles_arsenal_2_27.png",
+    "possession_start_zones_arsenal.png",
+    "possession_progression_arsenal.png",
 ]
 MAX_WIDTH = 1100
 

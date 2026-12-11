@@ -1,6 +1,6 @@
 # FOOTNOL architecture
 
-**Stage:** Day 1 foundation. This document describes what exists, why it is built this way, and how
+**Stage:** Day 2 (season pipeline, possession sequences, feature table). Day 1 foundation below is unchanged. This document describes what exists, why it is built this way, and how
 tracking and video data will plug in later without breaking the "never mix unrelated datasets" rule.
 
 ## 1. Current architecture
@@ -42,7 +42,13 @@ Entry points: `scripts/statsbomb_coverage.py`, `scripts/day1_analysis.py`,
 | Ingestion | `data/loader.py` | cache, raw JSON access, normalisation to the internal schema, validation | compute football metrics |
 | Ingestion | `data/metrica.py` | parse tracking/event CSVs, direction normalisation | join with StatsBomb |
 | Analytics | `analytics/basic_metrics.py` | pure functions DataFrame -> DataFrame, documented definitions | plot or read files |
+| Analytics | `analytics/possessions.py` | possession chains (StatsBomb ids), features, outcomes, validation | re-segment possessions on its own |
+| Analytics | `analytics/season.py` | season results, league table, percentiles, player per-90 from per-match tables | read raw events |
+| Analytics | `analytics/possession_analysis.py` | descriptive answers (definition, n, result, limitations) | claim causes |
+| Analytics | `analytics/features.py` | possession feature table, leakage guard, scaling, redundancy | run machine learning |
+| Orchestration | `pipeline/season.py` | one match at a time -> per-match Parquet + manifest; idempotent, resumable | implement metrics (it calls analytics) |
 | Presentation | `visualization/pitch.py` | coordinate transforms, orientation checks, figures | compute metrics beyond what a plot needs |
+| Presentation | `visualization/possessions.py` | possession figures (start zones, distributions, progression, sequences) | compute metrics |
 | Config | `paths.py`, `config/day1_matches.json` | where data lives; which matches and why | contain logic |
 
 ## 2. Key decisions and trade-offs
@@ -60,13 +66,40 @@ Entry points: `scripts/statsbomb_coverage.py`, `scripts/day1_analysis.py`,
 | Plots | functions returning `Figure`, no `plt.show()` | plotting inside notebooks | Reusable from scripts, notebooks and a future API; testable headless. |
 | Colour | validated colour-blind-safe palette + secondary encodings | default matplotlib colours | Readability for every viewer; colour never carries meaning alone. |
 
+### Day 2 data flow
+
+```mermaid
+flowchart LR
+    META[matches/2/27.json] --> SEL[select matches<br/>team or league]
+    SEL -->|one match at a time| LD[loader: events + lineups]
+    LD --> VAL{validate events<br/>goals = official score?}
+    VAL -->|no| FAIL[status failed<br/>no manifest]
+    VAL -->|yes| MET[team_match / player_match]
+    LD --> POS[extract_possessions] --> PV{validate_possessions}
+    PV -->|errors| FAIL
+    MET --> PQ[(per-match Parquet<br/>+ manifest last)]
+    PV -->|ok| PQ
+    PQ --> SEA[season.py: results, league table,<br/>percentiles, player per-90]
+    PQ --> PA[possession_analysis.py + figures]
+    PQ --> FT[features.py -> feature dataset]
+```
+
+**Storage decision (Day 2).** Per-match Parquet files, no database (brief), chosen over CSV after a
+round-trip test (`docs/SEASON_ANALYSIS.md` §2). Per-match files make reruns idempotent (overwrite, never
+append) and let season code read only the small tables it needs. A query engine (DuckDB over the Parquet
+files) is the natural next step if cross-season queries become frequent.
+
 ## 3. Data-flow rules
 
 1. **One source per analysis unit.** A DataFrame row always comes from exactly one provider and one
    match. Cross-source joins require the match identity check in section 4.
 2. **Raw is immutable.** Nothing writes into `data/raw` except the downloader.
 3. **Generated is reproducible.** Everything in `data/processed` can be deleted and rebuilt by the scripts.
-4. **Selection is documented.** Match IDs live in `config/` with a reason, never as magic numbers.
+4. **Selection is documented.** Match IDs live in `config/` with a reason, never as magic numbers;
+   season processing discovers matches from metadata.
+5. **Validation gates storage.** A match is only marked complete (manifest written) after event and
+   possession validation pass and event goals equal the official score.
+6. **Labels never leak into clustering features** (`features.clustering_matrix` enforces it).
 
 ## 4. Future integration: tracking and video
 
