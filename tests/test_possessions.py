@@ -159,3 +159,42 @@ def test_shot_by_team_without_possession_is_recorded_on_the_chain(events):
     assert p.loc[3, "opponent_xg"] == pytest.approx(0.2)
     rep = validate_possessions(ev, p.reset_index())
     assert rep["errors"] == [] and rep["reconciliation"]["shots"] == (4, 4)
+
+
+def test_own_goal_for_team_without_possession_is_an_opponent_goal(events):
+    """Real case (match 3754208): Liverpool win the ball inside City's possession chain and
+    Mangala's clearance goes in before StatsBomb opens a new possession."""
+    ev = events.copy()
+    pair = ev[ev["event_id"] == "e10"].copy()
+    og_against = pair.assign(event_id="x2", index=10.5, event_type="Own Goal Against",
+                             team="Home FC", team_id=1, shot_outcome=None, shot_xg=None)
+    og_for = pair.assign(event_id="x3", index=10.6, event_type="Own Goal For",
+                         team="Away FC", team_id=2, shot_outcome=None, shot_xg=None, player=None)
+    ev = pd.concat([ev, og_against, og_for]).sort_values("index").reset_index(drop=True)
+    p = extract_possessions(ev).set_index("possession")
+    assert p.loc[3, "team"] == "Home FC" and p.loc[3, "opponent_goal"]
+    assert p.loc[3, "n_opponent_shots"] == 0                          # an own goal is not a shot
+    rep = validate_possessions(ev, p.reset_index())
+    assert rep["errors"] == []
+    assert rep["reconciliation"]["goals"][0] == rep["reconciliation"]["goals"][1]
+
+
+def test_opponent_chain_shots_describes_the_transition(events):
+    from footnol.analytics.possessions import OPPONENT_CHAIN_SHOT_COLUMNS, opponent_chain_shots
+    assert opponent_chain_shots(events).empty                         # fixture has none
+    ev = events.copy()
+    e9 = ev[ev["event_id"] == "e9"].iloc[0]                           # Home pass inside possession 3
+    rec = ev[ev["event_id"] == "e10"].copy().assign(
+        event_id="r1", index=9.3, event_type="Ball Recovery", team="Away FC", team_id=2,
+        location_x=90.0, location_y=30.0, time_seconds=e9["time_seconds"] + 0.5, shot_xg=None, shot_outcome=None)
+    shot = ev[ev["event_id"] == "e10"].copy().assign(
+        event_id="s1", index=9.6, team="Away FC", team_id=2, time_seconds=e9["time_seconds"] + 1.5,
+        shot_xg=0.3, shot_outcome="Goal")
+    ev = pd.concat([ev, rec, shot]).sort_values("index").reset_index(drop=True)
+    t = opponent_chain_shots(ev)
+    assert list(t.columns) == OPPONENT_CHAIN_SHOT_COLUMNS and len(t) == 1
+    r = t.iloc[0]
+    assert (r["possession_team"], r["shooting_team"]) == ("Home FC", "Away FC")
+    assert r["last_control_event"] == "Pass" and r["regain_event"] == "Ball Recovery"
+    assert r["regain_x"] == 90.0 and r["n_shooting_team_actions"] == 1 and r["goal"]
+    assert r["time_regain_to_shot_s"] == pytest.approx(1.0) and r["time_loss_to_shot_s"] == pytest.approx(1.5)

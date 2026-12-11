@@ -51,7 +51,7 @@ from footnol.paths import PROCESSED_DIR
 logger = logging.getLogger(__name__)
 
 # Bump when processing logic changes: every match is then rebuilt on the next run.
-PIPELINE_VERSION = "2.3"  # 2.3: from_restart replaces is_set_piece (keeper distribution is open play)
+PIPELINE_VERSION = "2.4"  # 2.4: opponent_goal includes own goals scored for the team without possession
 TABLES = ("events", "lineups", "team_match", "player_match", "possessions")
 SUMMARY_COLUMNS = [
     "match_id", "match_date", "home_team", "away_team", "home_score", "away_score",

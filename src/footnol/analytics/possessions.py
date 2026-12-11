@@ -247,7 +247,11 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["n_opponent_shots"] = g_opp.size().reindex(keep, fill_value=0).astype(int)
     out["opponent_xg"] = g_opp["shot_xg"].sum().reindex(keep, fill_value=0.0).astype(float)
     opp_goal = (opp_shots["shot_outcome"] == "Goal").astype(bool).groupby(opp_shots["possession"]).any()
-    out["opponent_goal"] = opp_goal.reindex(keep, fill_value=False).astype(bool)
+    # Same situation for own goals: the beneficiary ("Own Goal For") won the ball inside this
+    # chain and the defender put it in before StatsBomb opened a new possession (e.g. 3754208).
+    opp_og = chain_ev[(chain_ev["event_type"] == "Own Goal For") & (chain_ev["team"] != chain_ev["possession_team"])]
+    opp_og_any = opp_og.groupby("possession").size().reindex(keep, fill_value=0) > 0
+    out["opponent_goal"] = opp_goal.reindex(keep, fill_value=False).astype(bool) | opp_og_any
     out["reached_attacking_third"] = out["max_x"] >= X_EDGES[1]
     out["is_counter"] = out["play_pattern"] == "From Counter"
     out["from_restart"] = out["play_pattern"].isin(RESTART_PATTERNS)
@@ -325,3 +329,60 @@ def validate_possessions(events: pd.DataFrame, possessions: pd.DataFrame) -> dic
 
 
 possession_report = validate_possessions  # backwards-compatible name used in Day 2 notebooks/tests
+
+
+# Events that do not show who controls the ball (used to locate the moment of loss / regain).
+_NOT_CONTROL = frozenset({"Pressure", "Foul Committed", "Foul Won", "Block", "Dribbled Past", "Ball Receipt*", "Duel"})
+
+OPPONENT_CHAIN_SHOT_COLUMNS = [
+    "match_id", "possession", "shot_event_id", "possession_team", "shooting_team", "play_pattern",
+    "last_control_event", "regain_event", "regain_x", "regain_y", "time_loss_to_shot_s",
+    "time_regain_to_shot_s", "n_shooting_team_actions", "shot_x", "shot_y", "xg", "goal",
+]
+
+
+def opponent_chain_shots(events: pd.DataFrame) -> pd.DataFrame:
+    """One row per shot taken by the team WITHOUT possession inside a possession chain.
+
+    StatsBomb sometimes keeps the chain of the team that lost the ball when the other
+    team wins it and shoots quickly. These shots are counted on the chain as
+    ``n_opponent_shots``; this function describes each one as a transition:
+
+    * ``last_control_event``: last event of the possession team that shows control of
+      the ball (pressures, duels, fouls, blocks and receipts are skipped);
+    * ``regain_event`` / ``regain_x, regain_y``: first control event of the shooting
+      team after that (its own left-to-right frame); the shot itself if none;
+    * ``time_loss_to_shot_s`` / ``time_regain_to_shot_s``: monotonic period clock;
+    * ``n_shooting_team_actions``: control events of the shooting team from the regain
+      to the shot (the shot excluded).
+
+    Descriptive only: it does not decide that the sequence *was* a counter-attack.
+    """
+    ev = match_events(events).copy()
+    ev = ev.sort_values(["match_id", "index"]).reset_index(drop=True)
+    ev["_clock"] = pd.concat([period_clock(g) for _, g in ev.groupby("match_id")]) if len(ev) else pd.Series(dtype=float)
+    is_opp_shot = (ev["event_type"] == "Shot") & (ev["team"] != ev["possession_team"])
+    rows = []
+    for _, shot in ev[is_opp_shot].iterrows():
+        chain = ev[(ev["match_id"] == shot["match_id"]) & (ev["possession"] == shot["possession"])
+                   & (ev["index"] < shot["index"])]
+        control = chain[~chain["event_type"].isin(_NOT_CONTROL)]
+        lost = control[control["team"] == shot["possession_team"]]
+        last = lost.iloc[-1] if len(lost) else None
+        after = control[control["team"] == shot["team"]]
+        if last is not None:
+            after = after[after["index"] > last["index"]]
+        regain = after.iloc[0] if len(after) else shot
+        rows.append({
+            "match_id": shot["match_id"], "possession": shot["possession"], "shot_event_id": shot["event_id"],
+            "possession_team": shot["possession_team"], "shooting_team": shot["team"],
+            "play_pattern": shot["play_pattern"],
+            "last_control_event": None if last is None else last["event_type"],
+            "regain_event": regain["event_type"], "regain_x": regain["location_x"], "regain_y": regain["location_y"],
+            "time_loss_to_shot_s": np.nan if last is None else shot["_clock"] - last["_clock"],
+            "time_regain_to_shot_s": shot["_clock"] - regain["_clock"],
+            "n_shooting_team_actions": len(after),
+            "shot_x": shot["location_x"], "shot_y": shot["location_y"],
+            "xg": shot["shot_xg"], "goal": shot["shot_outcome"] == "Goal",
+        })
+    return pd.DataFrame(rows, columns=OPPONENT_CHAIN_SHOT_COLUMNS)
