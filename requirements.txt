@@ -7,3 +7,4 @@ pandas==3.1.2
 matplotlib==3.11.2
 mplsoccer==1.8.1   # pitch drawing; pulls in scipy, seaborn, pillow, requests
 pyarrow==26.0.1    # Parquet for processed tables: keeps dtypes (NaN vs 0), ~3x smaller than CSV
+scikit-learn==1.9.1  # Day 3 clustering (K-Means, Ward, metrics, Pipeline); 1.10 needs Python >= 3.12
