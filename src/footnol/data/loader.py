@@ -390,7 +390,7 @@ def starting_lineups(events: pd.DataFrame) -> pd.DataFrame:
     rows = [
         {"team": r.team, "team_id": r.team_id, "formation": r.tactics_formation, **p}
         for r in xi.itertuples()
-        for p in (r.tactics_lineup or [])
+        for p in as_list(r.tactics_lineup)
     ]
     return pd.DataFrame(rows)
 
@@ -398,6 +398,13 @@ def starting_lineups(events: pd.DataFrame) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 # Filtering
 # --------------------------------------------------------------------------- #
+def as_list(value: Any) -> list:
+    """List-valued cell -> Python list. Handles lists, numpy arrays (Parquet round-trip) and missing values."""
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return []
+    return list(value)
+
+
 def _as_set(value: Any) -> set | None:
     if value is None:
         return None

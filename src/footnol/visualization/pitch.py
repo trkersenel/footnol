@@ -35,7 +35,7 @@ from footnol.analytics.basic_metrics import (
     pass_events,
     shot_events,
 )
-from footnol.data.loader import PITCH_LENGTH, PITCH_WIDTH
+from footnol.data.loader import PITCH_LENGTH, PITCH_WIDTH, as_list
 
 # ---- Palette (dataviz reference palette, light mode; validated: CVD ΔE 26.6) ----
 SURFACE = "#ffffff"
@@ -377,7 +377,7 @@ def plot_passing_network(events: pd.DataFrame, team: str, lineups: pd.DataFrame 
     # Shirt numbers inside nodes + a key, because names of nearby midfielders collide.
     shirts, names = {}, _display_names(lineups)
     for row in events[(events["event_type"] == "Starting XI") & (events["team"] == team)].itertuples():
-        shirts.update({p["player_id"]: p["jersey_number"] for p in (row.tactics_lineup or [])})
+        shirts.update({p["player_id"]: p["jersey_number"] for p in (as_list(row.tactics_lineup))})
     nodes["shirt"] = [shirts.get(pid, "") for pid in nodes.index]
     nodes["name"] = [names.get(pid, str(p).split()[-1]) for pid, p in nodes["player"].items()]
 

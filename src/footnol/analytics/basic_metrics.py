@@ -32,6 +32,8 @@ from collections.abc import Iterable
 import numpy as np
 import pandas as pd
 
+from footnol.data.loader import as_list
+
 SHOT_ON_TARGET_OUTCOMES = frozenset({"Goal", "Saved", "Saved To Post"})
 PENALTY_SHOOTOUT_PERIOD = 5
 MATCH_PERIODS = (1, 2, 3, 4)
@@ -164,7 +166,7 @@ def player_minutes(events: pd.DataFrame) -> pd.DataFrame:
     spells: dict[int, dict] = {}
 
     for row in events[events["event_type"] == "Starting XI"].itertuples():
-        for p in row.tactics_lineup or []:
+        for p in as_list(row.tactics_lineup):
             spells[p["player_id"]] = {"team": row.team, "player": p["player"], "on": (1, 0.0), "off": None}
 
     ev = match_events(events)

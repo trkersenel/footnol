@@ -6,3 +6,4 @@ numpy==2.4.6
 pandas==3.1.2
 matplotlib==3.11.2
 mplsoccer==1.8.1   # pitch drawing; pulls in scipy, seaborn, pillow, requests
+pyarrow==26.0.1    # Parquet for processed tables: keeps dtypes (NaN vs 0), ~3x smaller than CSV
