@@ -61,7 +61,8 @@ POSSESSION_COLUMNS = [
     "max_x", "min_y", "max_y", "width_y", "net_progression_x",
     "n_events", "n_events_total", "n_passes", "n_completed_passes", "n_forward_passes",
     "n_completed_forward_passes", "n_carries", "n_dribbles", "n_shots", "n_players",
-    "xg", "has_shot", "has_goal", "n_opponent_shots", "opponent_xg", "opponent_goal", "reached_attacking_third", "is_counter", "from_restart",
+    "xg", "has_shot", "n_goals", "has_goal", "n_opponent_shots", "opponent_xg", "n_opponent_goals", "opponent_goal",
+    "reached_attacking_third", "is_counter", "from_restart",
     "next_possession_team", "next_play_pattern", "end_reason", "outcome",
 ]
 
@@ -98,7 +99,7 @@ def _path_points(own: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
 
 END_REASON_TO_OUTCOME = {
     "goal": "goal",
-    "shot": "shot",
+    "shot_no_goal": "shot_no_goal",
     "turnover": "turnover",
     "out_of_play": "out_of_play",
     "out_of_play_retained": "out_of_play",
@@ -108,13 +109,15 @@ END_REASON_TO_OUTCOME = {
     "retained_other": "other",
     "other": "other",
 }
-OUTCOMES = ("goal", "shot", "turnover", "out_of_play", "end_of_period", "other")
+# "shot_no_goal": the possession team shot but did not score (goal has priority), so the
+# label is not a shot rate; use ``has_shot`` for "possession with a shot".
+OUTCOMES = ("goal", "shot_no_goal", "turnover", "out_of_play", "end_of_period", "other")
 
 
 def _end_reason(has_goal: bool, has_shot: bool, team: str, next_team, next_pattern) -> str:
     """Why the possession ended, inferred from the possession and the *next* one.
 
-    Priority: ``goal`` > ``shot`` > what the next possession in the same period
+    Priority: ``goal`` > ``shot_no_goal`` > what the next possession in the same period
     shows. None of these labels is recorded by StatsBomb directly; they are
     inferred from the next chain's team and play pattern:
 
@@ -128,7 +131,7 @@ def _end_reason(has_goal: bool, has_shot: bool, team: str, next_team, next_patte
     if has_goal:
         return "goal"
     if has_shot:
-        return "shot"
+        return "shot_no_goal"
     if next_team is None:
         return "period_end"
     if next_team == team:
@@ -146,12 +149,28 @@ def _end_reason(has_goal: bool, has_shot: bool, team: str, next_team, next_patte
     return "other"
 
 
+def _require_single_match(events: pd.DataFrame, caller: str) -> None:
+    """Possession ids are per match; refuse input that mixes matches."""
+    if "match_id" not in events.columns:
+        raise ValueError(f"{caller}: events have no match_id column")
+    if events.empty:
+        return
+    ids = events["match_id"]
+    if ids.isna().any() or ids.nunique() > 1:
+        shown = sorted(int(i) for i in ids.dropna().unique())[:5]
+        raise ValueError(f"{caller}: expected events of exactly one match, got match_id values {shown}"
+                         f"{' plus missing ids' if ids.isna().any() else ''}")
+
+
 def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     """One row per playable possession chain of a single match (see module docstring).
 
     Vectorised with group-wise operations (~20x faster than a per-chain loop);
     ``tests/test_possessions.py`` pins the behaviour on a hand-built match.
+    Raises ``ValueError`` if ``events`` holds more than one match: possession ids
+    restart at 1 in every match, so mixing matches would merge unrelated chains.
     """
+    _require_single_match(events, "extract_possessions")
     ev = match_events(events)
     ev = ev.assign(clock=period_clock(ev)).sort_values(["period", "index"])
     play = ev[~ev["event_type"].isin(ADMIN_EVENT_TYPES)]
@@ -204,7 +223,7 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     sums = flags.groupby("possession")[["_pass", "_completed", "_forward", "_fc", "_carry", "_dribble",
                                         "_shot", "_goal", "_xg"]].sum()
     og = chain_ev[(chain_ev["event_type"] == "Own Goal For") & (chain_ev["team"] == chain_ev["possession_team"])]
-    own_goal = og.groupby("possession").size().reindex(keep, fill_value=0) > 0
+    own_goals = og.groupby("possession").size().reindex(keep, fill_value=0)
     # Shots by the team WITHOUT possession inside this chain (quick transitions before
     # StatsBomb opens a new possession): recorded here so no shot is lost.
     opp_shots = chain_ev[(chain_ev["event_type"] == "Shot") & (chain_ev["team"] != chain_ev["possession_team"])]
@@ -243,15 +262,17 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["n_players"] = g_own["player_id"].nunique().astype(int)
     out["xg"] = sums["_xg"].astype(float)
     out["has_shot"] = out["n_shots"] > 0
-    out["has_goal"] = (sums["_goal"] > 0) | own_goal
+    out["n_goals"] = (sums["_goal"] + own_goals).astype(int)
+    out["has_goal"] = out["n_goals"] > 0
     out["n_opponent_shots"] = g_opp.size().reindex(keep, fill_value=0).astype(int)
     out["opponent_xg"] = g_opp["shot_xg"].sum().reindex(keep, fill_value=0.0).astype(float)
-    opp_goal = (opp_shots["shot_outcome"] == "Goal").astype(bool).groupby(opp_shots["possession"]).any()
+    opp_shot_goals = (opp_shots["shot_outcome"] == "Goal").astype(int).groupby(opp_shots["possession"]).sum()
     # Same situation for own goals: the beneficiary ("Own Goal For") won the ball inside this
     # chain and the defender put it in before StatsBomb opened a new possession (e.g. 3754208).
     opp_og = chain_ev[(chain_ev["event_type"] == "Own Goal For") & (chain_ev["team"] != chain_ev["possession_team"])]
-    opp_og_any = opp_og.groupby("possession").size().reindex(keep, fill_value=0) > 0
-    out["opponent_goal"] = opp_goal.reindex(keep, fill_value=False).astype(bool) | opp_og_any
+    out["n_opponent_goals"] = (opp_shot_goals.reindex(keep, fill_value=0)
+                               + opp_og.groupby("possession").size().reindex(keep, fill_value=0)).astype(int)
+    out["opponent_goal"] = out["n_opponent_goals"] > 0
     out["reached_attacking_third"] = out["max_x"] >= X_EDGES[1]
     out["is_counter"] = out["play_pattern"] == "From Counter"
     out["from_restart"] = out["play_pattern"].isin(RESTART_PATTERNS)
@@ -275,6 +296,7 @@ def validate_possessions(events: pd.DataFrame, possessions: pd.DataFrame) -> dic
     sequences (no on-ball action; excluded), single-event sequences, missing
     start/end locations, and reconciliation of shots/goals/xG with match totals.
     """
+    _require_single_match(events, "validate_possessions")
     ev = match_events(events)
     errors: list[str] = []
     dup = int(ev["event_id"].duplicated().sum())
@@ -296,15 +318,17 @@ def validate_possessions(events: pd.DataFrame, possessions: pd.DataFrame) -> dic
     # own shots + shots by the non-possession team inside chains = all shots
     reconcile = {
         "shots": (int(possessions["n_shots"].sum() + possessions["n_opponent_shots"].sum()), len(shots)),
-        "goals": (int(possessions["has_goal"].sum() + possessions["opponent_goal"].sum()), goals),
+        "goals": (int(possessions["n_goals"].sum() + possessions["n_opponent_goals"].sum()), goals),
         "xg": (round(float(possessions["xg"].sum() + possessions["opponent_xg"].sum()), 4),
                round(float(shots["shot_xg"].sum()), 4)),
         "shots_outside_own_possessions": int(possessions["n_opponent_shots"].sum()),
     }
     if reconcile["shots"][0] != reconcile["shots"][1] or abs(reconcile["xg"][0] - reconcile["xg"][1]) > 1e-3:
         errors.append(f"possession totals do not reconcile with the match: {reconcile}")
-    if reconcile["goals"][0] > reconcile["goals"][1]:
-        errors.append(f"more goal possessions than goals: {reconcile['goals']}")
+    # Every goal (shot outcome Goal or Own Goal For, periods 1-4) must sit in exactly one extracted
+    # possession: fewer means a goal was lost (e.g. in an excluded chain), more means double counting.
+    if reconcile["goals"][0] != reconcile["goals"][1]:
+        errors.append(f"goals in possessions != goals in events: {reconcile['goals']}")
     spans = ev.groupby("possession")["period"].nunique()
     own_chain_passes = possessions.groupby("team")["n_passes"].sum()
     all_passes = ev[ev["event_type"] == "Pass"].groupby("team").size()
@@ -334,6 +358,12 @@ possession_report = validate_possessions  # backwards-compatible name used in Da
 # Events that do not show who controls the ball (used to locate the moment of loss / regain).
 _NOT_CONTROL = frozenset({"Pressure", "Foul Committed", "Foul Won", "Block", "Dribbled Past", "Ball Receipt*", "Duel"})
 
+# Event columns opponent_chain_shots reads: callers can load only these (memory).
+OPPONENT_CHAIN_SHOT_EVENT_COLUMNS = [
+    "match_id", "event_id", "index", "period", "time_seconds", "event_type", "team", "possession",
+    "possession_team", "play_pattern", "location_x", "location_y", "shot_xg", "shot_outcome",
+]
+
 OPPONENT_CHAIN_SHOT_COLUMNS = [
     "match_id", "possession", "shot_event_id", "possession_team", "shooting_team", "play_pattern",
     "last_control_event", "regain_event", "regain_x", "regain_y", "time_loss_to_shot_s",
@@ -358,31 +388,39 @@ def opponent_chain_shots(events: pd.DataFrame) -> pd.DataFrame:
 
     Descriptive only: it does not decide that the sequence *was* a counter-attack.
     """
-    ev = match_events(events).copy()
-    ev = ev.sort_values(["match_id", "index"]).reset_index(drop=True)
-    ev["_clock"] = pd.concat([period_clock(g) for _, g in ev.groupby("match_id")]) if len(ev) else pd.Series(dtype=float)
+    ev = match_events(events)
     is_opp_shot = (ev["event_type"] == "Shot") & (ev["team"] != ev["possession_team"])
+    if not is_opp_shot.any():
+        return pd.DataFrame(columns=OPPONENT_CHAIN_SHOT_COLUMNS)
+    ev = ev.sort_values(["match_id", "index"])
+    clock = pd.concat([period_clock(g) for _, g in ev.groupby("match_id")])
+    ev = ev.assign(_clock=clock.reindex(ev.index))
+    targets = set(map(tuple, ev.loc[is_opp_shot.reindex(ev.index), ["match_id", "possession"]].to_numpy()))
     rows = []
-    for _, shot in ev[is_opp_shot].iterrows():
-        chain = ev[(ev["match_id"] == shot["match_id"]) & (ev["possession"] == shot["possession"])
-                   & (ev["index"] < shot["index"])]
-        control = chain[~chain["event_type"].isin(_NOT_CONTROL)]
-        lost = control[control["team"] == shot["possession_team"]]
-        last = lost.iloc[-1] if len(lost) else None
-        after = control[control["team"] == shot["team"]]
-        if last is not None:
-            after = after[after["index"] > last["index"]]
-        regain = after.iloc[0] if len(after) else shot
-        rows.append({
-            "match_id": shot["match_id"], "possession": shot["possession"], "shot_event_id": shot["event_id"],
-            "possession_team": shot["possession_team"], "shooting_team": shot["team"],
-            "play_pattern": shot["play_pattern"],
-            "last_control_event": None if last is None else last["event_type"],
-            "regain_event": regain["event_type"], "regain_x": regain["location_x"], "regain_y": regain["location_y"],
-            "time_loss_to_shot_s": np.nan if last is None else shot["_clock"] - last["_clock"],
-            "time_regain_to_shot_s": shot["_clock"] - regain["_clock"],
-            "n_shooting_team_actions": len(after),
-            "shot_x": shot["location_x"], "shot_y": shot["location_y"],
-            "xg": shot["shot_xg"], "goal": shot["shot_outcome"] == "Goal",
-        })
+    # Only the chains that contain such a shot are walked (a few per match).
+    for key, chain_all in ev.groupby(["match_id", "possession"], sort=True):
+        if key not in targets:
+            continue
+        chain_shots = chain_all[(chain_all["event_type"] == "Shot") & (chain_all["team"] != chain_all["possession_team"])]
+        for _, shot in chain_shots.iterrows():
+            chain = chain_all[chain_all["index"] < shot["index"]]
+            control = chain[~chain["event_type"].isin(_NOT_CONTROL)]
+            lost = control[control["team"] == shot["possession_team"]]
+            last = lost.iloc[-1] if len(lost) else None
+            after = control[control["team"] == shot["team"]]
+            if last is not None:
+                after = after[after["index"] > last["index"]]
+            regain = after.iloc[0] if len(after) else shot
+            rows.append({
+                "match_id": shot["match_id"], "possession": shot["possession"], "shot_event_id": shot["event_id"],
+                "possession_team": shot["possession_team"], "shooting_team": shot["team"],
+                "play_pattern": shot["play_pattern"],
+                "last_control_event": None if last is None else last["event_type"],
+                "regain_event": regain["event_type"], "regain_x": regain["location_x"], "regain_y": regain["location_y"],
+                "time_loss_to_shot_s": np.nan if last is None else shot["_clock"] - last["_clock"],
+                "time_regain_to_shot_s": shot["_clock"] - regain["_clock"],
+                "n_shooting_team_actions": len(after),
+                "shot_x": shot["location_x"], "shot_y": shot["location_y"],
+                "xg": shot["shot_xg"], "goal": shot["shot_outcome"] == "Goal",
+            })
     return pd.DataFrame(rows, columns=OPPONENT_CHAIN_SHOT_COLUMNS)

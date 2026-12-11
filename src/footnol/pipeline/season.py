@@ -51,7 +51,7 @@ from footnol.paths import PROCESSED_DIR
 logger = logging.getLogger(__name__)
 
 # Bump when processing logic changes: every match is then rebuilt on the next run.
-PIPELINE_VERSION = "2.4"  # 2.4: opponent_goal includes own goals scored for the team without possession
+PIPELINE_VERSION = "2.5"  # 2.5: n_goals / n_opponent_goals counts, goal equality check, outcome "shot_no_goal"
 TABLES = ("events", "lineups", "team_match", "player_match", "possessions")
 SUMMARY_COLUMNS = [
     "match_id", "match_date", "home_team", "away_team", "home_score", "away_score",

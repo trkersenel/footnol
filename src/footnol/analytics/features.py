@@ -32,7 +32,7 @@ NUMERICAL_FEATURES = [
 ]
 CATEGORICAL_FEATURES = ["start_zone", "start_third", "play_pattern", "start_event_type", "from_restart", "is_counter"]
 OUTCOME_ADJACENT = ["end_x", "end_y", "end_zone", "max_x", "furthest_third"]
-LABEL_COLUMNS = ["outcome", "end_reason", "has_shot", "has_goal", "n_shots", "xg", "reached_attacking_third"]
+LABEL_COLUMNS = ["outcome", "end_reason", "has_shot", "n_goals", "has_goal", "n_shots", "xg", "reached_attacking_third"]
 
 # Right-skewed, non-negative counts and durations: log1p before standardising.
 LOG_FEATURES = ["n_passes", "n_completed_passes", "duration_s", "n_players", "n_carries", "n_dribbles"]

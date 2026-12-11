@@ -112,7 +112,7 @@ def test_outcome_categories_cover_every_end_reason(events):
 
 @pytest.mark.parametrize(("args", "expected"), [
     ((True, True, "A", "B", "Regular Play"), "goal"),
-    ((False, True, "A", "B", "Regular Play"), "shot"),
+    ((False, True, "A", "B", "Regular Play"), "shot_no_goal"),
     ((False, False, "A", None, None), "period_end"),
     ((False, False, "A", "A", "From Throw In"), "out_of_play_retained"),
     ((False, False, "A", "A", "From Free Kick"), "foul_won"),
@@ -198,3 +198,72 @@ def test_opponent_chain_shots_describes_the_transition(events):
     assert r["last_control_event"] == "Pass" and r["regain_event"] == "Ball Recovery"
     assert r["regain_x"] == 90.0 and r["n_shooting_team_actions"] == 1 and r["goal"]
     assert r["time_regain_to_shot_s"] == pytest.approx(1.0) and r["time_loss_to_shot_s"] == pytest.approx(1.5)
+
+
+
+# --- Day 2 follow-up 2: goal equality, single match, outcome naming, streaming -------------------
+
+def _second_match(events: pd.DataFrame, match_id: int = 2) -> pd.DataFrame:
+    other = events.copy()
+    other["match_id"] = match_id
+    other["event_id"] = other["event_id"] + f"_m{match_id}"
+    return other
+
+
+def test_extract_possessions_refuses_more_than_one_match(events):
+    both = pd.concat([events, _second_match(events)], ignore_index=True)
+    with pytest.raises(ValueError, match="exactly one match"):
+        extract_possessions(both)
+    with pytest.raises(ValueError, match="exactly one match"):
+        validate_possessions(both, extract_possessions(events))
+
+
+def test_extract_possessions_refuses_missing_match_ids(events):
+    ev = events.copy()
+    ev.loc[ev.index[0], "match_id"] = None
+    with pytest.raises(ValueError, match="missing ids"):
+        extract_possessions(ev)
+    with pytest.raises(ValueError, match="no match_id"):
+        extract_possessions(events.drop(columns="match_id"))
+
+
+def test_goal_counts_not_flags(events):
+    """Two goals in one chain count 2 (a boolean would count 1 and break the equality check)."""
+    ev = events.copy()
+    extra = ev[ev["event_id"] == "e10"].copy().assign(event_id="g2", shot_outcome="Goal")
+    ev = pd.concat([ev[ev["event_id"] != "e10"], extra]).sort_values("index").reset_index(drop=True)
+    p = extract_possessions(ev).set_index("possession")
+    assert p.loc[3, "n_goals"] == 2 and p.loc[3, "has_goal"]
+    assert p.loc[4, "n_opponent_goals"] == 0 and p.loc[4, "n_goals"] == 1      # Away's own goal for
+    rep = validate_possessions(ev, p.reset_index())
+    assert rep["errors"] == [] and rep["reconciliation"]["goals"] == (3, 3)
+
+
+@pytest.mark.parametrize("delta", [-1, +1])
+def test_goal_reconciliation_is_an_equality(events, poss, delta):
+    bad = poss.reset_index()
+    bad.loc[bad["possession"] == 3, "n_goals"] += delta                    # a lost or a double-counted goal
+    rep = validate_possessions(events, bad)
+    assert any("goals in possessions != goals in events" in e for e in rep["errors"])
+
+
+def test_outcome_label_for_shot_without_goal(events):
+    ev = events[~events["event_id"].isin(["e8"])]                          # possession 3: saved shot only
+    p = extract_possessions(ev).set_index("possession")
+    assert p.loc[3, "outcome"] == "shot_no_goal" and p.loc[3, "has_shot"] and not p.loc[3, "has_goal"]
+    assert "shot" not in OUTCOMES and "shot_no_goal" in OUTCOMES
+
+
+def test_opponent_chain_shots_per_match_equals_whole_and_needs_only_listed_columns(events):
+    from footnol.analytics.possessions import OPPONENT_CHAIN_SHOT_EVENT_COLUMNS, opponent_chain_shots
+    ev = events.copy()
+    shot = ev[ev["event_id"] == "e10"].copy().assign(event_id="s1", index=9.6, team="Away FC", team_id=2,
+                                                     shot_outcome="Off T")
+    ev = pd.concat([ev, shot]).sort_values("index").reset_index(drop=True)
+    both = pd.concat([ev, _second_match(ev)], ignore_index=True)
+    whole = opponent_chain_shots(both)
+    per_match = pd.concat([opponent_chain_shots(g) for _, g in both.groupby("match_id")], ignore_index=True)
+    pd.testing.assert_frame_equal(whole.reset_index(drop=True), per_match)
+    slim = opponent_chain_shots(both[OPPONENT_CHAIN_SHOT_EVENT_COLUMNS])
+    pd.testing.assert_frame_equal(whole, slim)
+    assert len(whole) == 2 and set(whole["match_id"]) == {1, 2}
