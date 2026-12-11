@@ -16,7 +16,14 @@ from matplotlib.patches import Patch
 from footnol.analytics.possession_analysis import THIRD_ORDER, add_derived, progression_matrix
 from footnol.analytics.possessions import CHANNELS, X_EDGES, Y_EDGES
 from footnol.visualization.pitch import (
-    HEATMAP_CMAP, PITCH_LINES, SERIES_1, SURFACE, TEXT_PRIMARY, TEXT_SECONDARY, _pitch, add_logo,
+    HEATMAP_CMAP,
+    PITCH_LINES,
+    SERIES_1,
+    SURFACE,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    _pitch,
+    add_logo,
     statsbomb_logo_path,
 )
 
@@ -151,8 +158,8 @@ def plot_attacking_sequences(possessions: pd.DataFrame, team: str, season: str, 
     groups = (("with a shot", p[p["has_shot"]], SERIES_1), ("without a shot", p[~p["has_shot"]], LEAGUE_GREY))
     fig, axes = plt.subplots(1, len(features), figsize=(12, 5.2), facecolor=SURFACE)
     fig.subplots_adjust(left=0.05, right=0.98, top=0.76, bottom=0.2, wspace=0.55)
-    for ax, feat in zip(axes, features):
-        for k, (label, grp, color) in enumerate(groups):
+    for ax, feat in zip(axes, features, strict=True):
+        for k, (_label, grp, color) in enumerate(groups):
             v = grp[feat].dropna()
             q1, med, q3 = v.quantile([.25, .5, .75])
             ax.plot([k, k], [q1, q3], color=color, lw=6, solid_capstyle="round", alpha=0.45)

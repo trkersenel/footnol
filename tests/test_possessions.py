@@ -11,7 +11,13 @@ import pandas as pd
 import pytest
 
 from footnol.analytics.possessions import (
-    OUTCOMES, POSSESSION_COLUMNS, _end_reason, extract_possessions, validate_possessions, zone)
+    OUTCOMES,
+    POSSESSION_COLUMNS,
+    _end_reason,
+    extract_possessions,
+    validate_possessions,
+    zone,
+)
 from footnol.data.loader import normalize_events
 
 

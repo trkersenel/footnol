@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from footnol.analytics import features as F
 from footnol.data.loader import StatsBombLoader
@@ -38,7 +38,7 @@ def main() -> None:
     meta_doc = {
         "feature_set_version": F.FEATURE_SET_VERSION,
         "pipeline_version": PIPELINE_VERSION,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "source": f"StatsBomb Open Data, competition {cid}, season {sid}",
         "matches": int(table["match_id"].nunique()), "matches_in_metadata": len(meta),
         "rows": len(table), f"rows_{team}": len(team_rows),

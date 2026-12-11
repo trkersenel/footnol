@@ -25,3 +25,14 @@ testpaths = ["tests"]
 markers = [
     "integration: needs real StatsBomb files already cached under data/raw (skipped otherwise)",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+# pyflakes (F), pycodestyle errors/warnings (E, W), import order (I), modern syntax (UP), bugbear (B)
+select = ["F", "E", "W", "I", "UP", "B"]
+# Long f-strings in report text are kept readable rather than split mid-sentence.
+ignore = ["E501"]

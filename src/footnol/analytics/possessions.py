@@ -224,8 +224,8 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["duration_s"] = out["end_clock_s"] - out["start_clock_s"]
     out["start_x"], out["start_y"] = first["location_x"], first["location_y"]
     out["end_x"], out["end_y"] = end_x, end_y
-    out["start_zone"] = [zone(x, y) for x, y in zip(out["start_x"], out["start_y"])]
-    out["end_zone"] = [zone(x, y) for x, y in zip(out["end_x"], out["end_y"])]
+    out["start_zone"] = [zone(x, y) for x, y in zip(out["start_x"], out["start_y"], strict=True)]
+    out["end_zone"] = [zone(x, y) for x, y in zip(out["end_x"], out["end_y"], strict=True)]
     out["max_x"] = g_path["x"].max().astype(float)
     out["min_y"] = g_path["y"].min().astype(float)
     out["max_y"] = g_path["y"].max().astype(float)
@@ -257,7 +257,7 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["end_reason"] = [
         _end_reason(bool(gl), bool(sh), t, nt if isinstance(nt, str) else None, npat)
         for gl, sh, t, nt, npat in zip(out["has_goal"], out["has_shot"], out["team"],
-                                       out["next_possession_team"], out["next_play_pattern"])
+                                       out["next_possession_team"], out["next_play_pattern"], strict=True)
     ]
     out["outcome"] = out["end_reason"].map(END_REASON_TO_OUTCOME)
     return out[POSSESSION_COLUMNS].reset_index(drop=True)

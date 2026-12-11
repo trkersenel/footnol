@@ -16,7 +16,6 @@ import matplotlib
 matplotlib.use("Agg")
 
 import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
 
 from footnol.data import metrica as M  # noqa: E402
 from footnol.paths import REPORTS_DIR, VISUALIZATION_DIR  # noqa: E402
@@ -58,7 +57,7 @@ def main() -> None:
     lines = [
         "# Metrica Sample Game 1: tracking exploration (generated)\n",
         f"- Frames: {len(home):,} per team file; frame interval {dt:.2f} s ({1 / dt:.0f} Hz)",
-        f"- Duration: " + ", ".join(f"P{int(k)} {v / 60:.1f} min" for k, v in
+        "- Duration: " + ", ".join(f"P{int(k)} {v / 60:.1f} min" for k, v in
                                      home.groupby("period")["time_s"].agg(lambda s: s.max() - s.min()).items()),
         f"- Home and away files share identical frames: {home.index.equals(away.index)}",
         f"- Players per team file: {len(M.player_columns(home))} (anonymised as Player<N>; no names, no positions)",
@@ -74,11 +73,11 @@ def main() -> None:
         f"- Event start vs tracked ball at that frame: median {np.nanmedian(dist):.2f} m, "
         f"90th pct {np.nanpercentile(dist, 90):.2f} m (n={int(np.isfinite(dist).sum())})",
         "",
-        f"## Home team shape (outfield, ball in play, median per frame)\n",
+        "## Home team shape (outfield, ball in play, median per frame)\n",
         "| period | length_m | width_m |\n|---|---|---|",
         *[f"| {int(p)} | {r.length_m} | {r.width_m} |" for p, r in shape_summary.iterrows()],
         "",
-        f"## Heatmap player\n",
+        "## Heatmap player\n",
         f"{player}: tracked all {len(home):,} frames and is the source of {int(involvement.get(player, 0))} Home events "
         f"(most among full-match outfield players).",
     ]

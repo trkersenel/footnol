@@ -3,3 +3,4 @@
 -r requirements.txt
 pytest==9.2.0
 notebook==7.6.6
+ruff==0.17.7

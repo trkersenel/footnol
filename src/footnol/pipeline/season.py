@@ -38,7 +38,7 @@ import logging
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -168,7 +168,7 @@ def process_match(loader: StatsBombLoader, store: SeasonStore, match: dict, forc
     manifest = {
         "match_id": mid,
         "pipeline_version": PIPELINE_VERSION,
-        "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "processed_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "source_sizes": _source_sizes(loader, mid),
         "validation_warnings": report.warnings,
         "possession_validation": poss_check,

@@ -63,7 +63,7 @@ def schema_summary(raw_events: list[dict]) -> tuple[pd.Series, pd.Series, dict[s
     types = pd.Series(collections.Counter(e["type"]["name"] for e in raw_events)).sort_values(ascending=False)
     outcomes: dict[str, set] = collections.defaultdict(set)
     for e in raw_events:
-        for k, v in e.items():
+        for v in e.values():
             if isinstance(v, dict) and isinstance(v.get("outcome"), dict):
                 outcomes[e["type"]["name"]].add(v["outcome"]["name"])
     return top_keys, types, {k: sorted(v) for k, v in outcomes.items()}
@@ -94,7 +94,7 @@ def main() -> None:
     counts = team_season_counts(matches)
     team_rows = counts[counts["team"].str.contains(args.team, case=False, regex=False)]
 
-    lines = [f"# StatsBomb Open Data coverage (generated)\n",
+    lines = ["# StatsBomb Open Data coverage (generated)\n",
              f"- Competition-seasons: **{len(comps)}** ({comps['competition_name'].nunique()} competitions)",
              f"- Matches with metadata: **{len(matches)}**",
              f"- Seasons with 360 data: **{int(comps['has_360'].sum())}**",
@@ -115,7 +115,7 @@ def main() -> None:
                   f"- Matches with 360 file: {int(matches['has_360_file'].sum())}",
                   f"- Event files with no match metadata (orphans): {len(ev - ids)}\n"]
 
-    lines += [f"## Competitions and seasons\n", md_table(
+    lines += ["## Competitions and seasons\n", md_table(
         comps[["competition_id", "season_id", "competition_name", "season_name", "competition_gender", "has_360"]],
         index=False), ""]
     lines += [f"## Coverage for '{args.team}'\n", md_table(team_rows, index=False), ""]
