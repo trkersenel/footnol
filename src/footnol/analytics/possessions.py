@@ -44,8 +44,8 @@ ADMIN_EVENT_TYPES = frozenset({
     "Starting XI", "Half Start", "Half End", "Substitution", "Tactical Shift",
     "Player On", "Player Off", "Injury Stoppage", "Bad Behaviour", "Camera On", "Camera off",
 })
-SET_PIECE_PATTERNS = frozenset({"From Corner", "From Free Kick", "From Throw In", "From Goal Kick",
-                                "From Kick Off", "From Keeper"})
+# Restarts after a stoppage. "From Keeper" (goalkeeper distribution in open play) is NOT a restart.
+RESTART_PATTERNS = frozenset({"From Corner", "From Free Kick", "From Throw In", "From Goal Kick", "From Kick Off"})
 BALL_OUT_PATTERNS = frozenset({"From Throw In", "From Goal Kick", "From Corner"})
 
 # Zones: thirds along x (own goal -> opponent goal) x channels along y (team's left -> right).
@@ -61,7 +61,7 @@ POSSESSION_COLUMNS = [
     "max_x", "min_y", "max_y", "width_y", "net_progression_x",
     "n_events", "n_events_total", "n_passes", "n_completed_passes", "n_forward_passes",
     "n_completed_forward_passes", "n_carries", "n_dribbles", "n_shots", "n_players",
-    "xg", "has_shot", "has_goal", "n_opponent_shots", "opponent_xg", "opponent_goal", "reached_attacking_third", "is_counter", "is_set_piece",
+    "xg", "has_shot", "has_goal", "n_opponent_shots", "opponent_xg", "opponent_goal", "reached_attacking_third", "is_counter", "from_restart",
     "next_possession_team", "next_play_pattern", "end_reason", "outcome",
 ]
 
@@ -250,7 +250,7 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["opponent_goal"] = opp_goal.reindex(keep, fill_value=False).astype(bool)
     out["reached_attacking_third"] = out["max_x"] >= X_EDGES[1]
     out["is_counter"] = out["play_pattern"] == "From Counter"
-    out["is_set_piece"] = out["play_pattern"].isin(SET_PIECE_PATTERNS)
+    out["from_restart"] = out["play_pattern"].isin(RESTART_PATTERNS)
     same_period = c["next_period"] == c["first_period"]
     out["next_possession_team"] = c["next_team"].where(same_period, None)
     out["next_play_pattern"] = c["next_pattern"].where(same_period, None)
