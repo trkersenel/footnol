@@ -56,20 +56,25 @@ No GPU or CUDA is used. All pinned dependencies have prebuilt wheels for Apple S
 ```bash
 git clone https://github.com/trkersenel/footnol.git
 cd footnol
-
-# Option A: uv (fast; installs Python 3.11 for you if missing)
-uv venv --python 3.11 .venv
-source .venv/bin/activate
-uv pip install -r requirements-dev.txt -e .
-
-# Option B: standard venv (needs python3.11, e.g. `brew install python@3.11`)
 python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-dev.txt
-pip install -e .
-
-pytest            # 62 tests, ~3 s, no network needed
+python --version
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python -m pip install -e .
+python -m pytest
 ```
+
+No Python 3.11 yet? On macOS: `brew install python@3.11` (it installs to `/opt/homebrew/bin/python3.11`).
+
+Setup tips (learned on the M1):
+* `python --version` must print 3.11.x and the prompt must start with `(.venv)`. Otherwise packages go into
+  your global Python and can break other projects (e.g. pandas 3 is incompatible with `fastf1`).
+* Use `python -m pip` / `python -m pytest`, so they always run inside the active `.venv`.
+* zsh does not treat `# ...` after a command as a comment by default, so don't paste inline comments.
+* In every new terminal: `cd footnol && source .venv/bin/activate`.
+* Optional: [`uv`](https://docs.astral.sh/uv/) does the same faster (`uv venv --python 3.11 .venv`,
+  `uv pip install -r requirements-dev.txt -e .`).
 
 `requirements.txt` holds runtime pins (numpy, pandas, matplotlib, mplsoccer); `requirements-dev.txt`
 adds pytest and Jupyter Notebook. `pip install -e .` makes `import footnol` work from scripts, tests
@@ -78,11 +83,16 @@ and notebooks.
 ## Run the first analysis
 
 ```bash
-python scripts/statsbomb_coverage.py --verify-files   # coverage report (~7 MB metadata)
-python scripts/day1_analysis.py                       # 3 Arsenal matches -> metrics + 9 figures
-python scripts/metrica_exploration.py                 # Metrica Sample Game 1 (~66 MB) -> report + heatmap
-jupyter notebook notebooks/                           # 01 exploration, 02 visualisations
+python scripts/statsbomb_coverage.py --verify-files
+python scripts/day1_analysis.py
+python scripts/metrica_exploration.py
+jupyter notebook notebooks/
 ```
+
+1. Coverage report (downloads ~7 MB of metadata).
+2. 3 Arsenal matches -> metrics + 9 figures.
+3. Metrica Sample Game 1 (~66 MB) -> tracking report + heatmap.
+4. Notebooks: `01` exploration, `02` visualisations.
 
 Outputs go to `data/processed/` (`metrics/`, `reports/`, `visualizations/`), which is git-ignored and
 fully reproducible.
