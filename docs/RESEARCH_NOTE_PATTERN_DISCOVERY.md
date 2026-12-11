@@ -80,4 +80,6 @@ would recognise when shown examples on the pitch?
 * One season (2015/16), curated open data; results describe that season only.
 * Possession segmentation follows StatsBomb's ids; 91 league shots taken before a new chain opened
   are attached to the opponent's chain (`n_opponent_shots`), so very fast transitions are
-  under-represented as their own possessions.
+  under-represented as their own possessions. Measured: 58 quick high-regain shots sit inside chains vs 83 recorded
+  as separate possessions (POSSESSION_METHODOLOGY section 7), so a cluster of "short, high-start
+  possessions" would miss roughly 4 in 10 of them unless transition segments are added.

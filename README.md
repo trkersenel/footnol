@@ -34,7 +34,7 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-105 unit tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
+108 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
@@ -101,6 +101,7 @@ python scripts/validate_season.py
 python scripts/season_report.py
 python scripts/possession_analysis.py
 python scripts/build_features.py
+python scripts/transition_shots.py
 ```
 
 1. Arsenal's 38 matches (idempotent; re-runs skip finished matches).

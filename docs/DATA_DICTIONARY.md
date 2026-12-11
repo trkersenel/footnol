@@ -190,3 +190,13 @@ missing-value counts). One row per possession; column groups:
 `pass_completion_ratio` = completed / attempts and `forward_pass_ratio` = forward / attempts are **NaN when
 there are no passes**. `clustering_matrix` applies log1p to counts and duration, z-scores every column, sets
 undefined ratios to the mean (0), adds a `no_passes` flag, and refuses label or outcome-adjacent columns.
+
+## 11. Shots inside the opponent's chain (`footnol.analytics.possessions.opponent_chain_shots`)
+
+One row per shot by the team without possession inside a chain; written by `scripts/transition_shots.py`
+to `data/processed/reports/opponent_chain_shots.csv`. Columns: match_id, possession, shot_event_id,
+possession_team (lost the ball), shooting_team, play_pattern, `last_control_event` (last event of the
+possession team that shows control; Pressure, Duel, Foul, Block, Ball Receipt are skipped),
+`regain_event`, `regain_x`, `regain_y` (first control event of the shooting team after that, its own
+frame; the shot itself if none), `time_loss_to_shot_s`, `time_regain_to_shot_s` (monotonic period clock),
+`n_shooting_team_actions`, shot_x, shot_y, xg, goal. Descriptive: it does not label a sequence a counter.

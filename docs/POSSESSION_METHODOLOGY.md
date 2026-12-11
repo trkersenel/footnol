@@ -31,7 +31,9 @@ pattern discovery. Code: `footnol.analytics.possessions` (`extract_possessions`,
 3. **Actions before control is established stay in the opponent's chain** (StatsBomb's rule). League-wide:
    **26,619 passes** and **91 shots (15 goals, 9.1 xG)** were made by the team *without* possession. Passes are
    reconciled per team in `passes_outside_own_possessions`; shots are attached to the chain where they
-   happened as `n_opponent_shots`, `opponent_xg`, `opponent_goal`, so no shot is lost.
+   happened as `n_opponent_shots`, `opponent_xg`, `opponent_goal`, so no shot is lost. The same rule covers
+   own goals: an `Own Goal For` by the team *without* possession sets `opponent_goal` (one league case,
+   see section 7). Each of these shots is described as a transition by `opponent_chain_shots` (section 7).
 4. **Coordinates** are StatsBomb's 120 x 80 grid, unchanged (Day 1 convention, verified on data):
    possession team attacking left to right, y = 0 its left touchline. No normalised pitch is used.
 
@@ -102,20 +104,31 @@ are not throw-ins/goal kicks/corners, and unusual patterns. Every label except g
 
 ## 7. Validation results
 
-* **380/380 matches, 0 validation errors** (pipeline v2.3).
+* **380/380 matches, 0 validation errors** (pipeline v2.4).
 * Own shots + `n_opponent_shots` = all shots, and the same for xG, **in every match**.
-* Goals: goal possessions (1,010) + goals by the team without possession inside chains (15) = **1,025 of
-  1,026** league goals. The remaining one is an own goal Manchester City scored *during their own
-  possession* (match 3754208, minute 6): the beneficiary, Liverpool, had no possession to credit it to.
+* Goals: goal possessions (1,010) + `opponent_goal` chains (16) = **1,026 of 1,026** league goals.
+  Until v2.4 one goal was unmatched (1,025): match 3754208, 6:57, possession 11. The chain opens with a
+  Manchester City free kick; Coutinho wins a duel and Liverpool make two passes, but StatsBomb opens no
+  new possession, and Mangala's clearance goes into his own goal. `Own Goal For` (Liverpool) therefore sits
+  in City's chain. v2.4 credits it as `opponent_goal`, exactly like a shot by the team without possession.
+* **Shots inside the opponent's chain** (`scripts/transition_shots.py`, `opponent_chain_shots`), all 91:
+  median **4.0 s** from the losing team's last control event to the shot (67% within 5 s, 96% within 10 s);
+  ball won at median x = **84.7** (64% in the attacking third), mostly by Ball Recovery (56) or
+  Interception (12); median 2 actions from regain to shot; 15 goals from 91 shots (16.5%, league open-play
+  rate 9.4%; small sample, no test). Comparable situations (regain in the attacking third, shot within
+  10 s): **58 inside chains vs 83 recorded as their own possession** (criteria approximate: time since the
+  loss vs possession duration). About 4 in 10 such high-regain shots are therefore invisible to an
+  analysis that reads only the possession table's own-team columns.
 * Arsenal: 65 goal possessions = 65 league goals.
-* Tests: 24 possession tests (synthetic match with edge cases, end-reason rules, validation errors,
-  opponent shots in chains) + an integration test on the real Arsenal 3-0 Manchester United.
+* Tests: 26 possession tests (synthetic match with edge cases, end-reason rules, validation errors,
+  opponent shots and own goals in chains, transition description) + an integration test on the real Arsenal 3-0 Manchester United.
 
 ## 8. Limitations
 
 * Event data only sees the ball: width and progression describe the **ball path**, not team shape.
 * `duration_s` includes stoppages inside a chain and ends at the last event, not when the ball went out.
-* Very fast transitions (shot before a new chain opens) remain inside the opponent's chain.
+* Very fast transitions (shot before a new chain opens) remain inside the opponent's chain; they are
+  counted and described (`opponent_chain_shots`) but not re-segmented into possessions of their own.
 * Forward pass = any positive x gain; a stricter progressive-pass definition is future work.
 * 3 x 3 zones are coarse; finer grids or continuous features suit clustering better.
 * One season (2015/16) of curated open data.

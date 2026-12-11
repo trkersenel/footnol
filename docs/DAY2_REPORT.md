@@ -115,15 +115,14 @@ discrete-axis alignment problems were fixed. Three are committed in `docs/images
 * Event data sees only the ball: width and progression describe the ball path, not team shape.
 * Possession percentages and minutes are event-based estimates (minutes include stoppage time).
 * Outcome classes other than goal and shot are inferred from the next possession.
-* The Mac 3.11 virtual environment is not yet verified (section 0).
+* The Mac 3.11 virtual environment is verified for Day 1 only (section 11).
 
 ## 9. Unresolved methodological issues
 
 1. **Very fast transitions.** StatsBomb keeps 91 shots inside the opponent's chain. We attach them rather than
    re-segment, so counter-attacks are slightly under-represented as possessions of their own. Whether to add an
    optional "transition segment" (from the recovery to the shot) is open.
-2. **Own goal by the team in possession** (1 case, match 3754208) cannot be credited to any possession of the
-   beneficiary; goal reconciliation is 1,025 / 1,026.
+2. ~~Own goal by the team in possession~~: resolved in the follow-up (section 11); goals reconcile 1,026 / 1,026.
 3. **Single-event sequences** (3,423, 4.8%) and pass-less possessions (2,664) need a scoping decision before clustering.
 4. **Forward pass** = any positive x gain; no progressive-pass threshold yet.
 5. **Statistical testing.** Section 6 compares medians descriptively; match-level bootstrap intervals are needed
@@ -143,3 +142,15 @@ discrete-axis alignment problems were fixed. Three are committed in `docs/images
    shot rate and xG per cluster.
 4. Pre-registered failure criteria: no stable k (ARI < 0.6), clusters that just bin possession length, or
    clusters an analyst cannot tell apart mean no pattern claim.
+
+## 11. Follow-up after review (2026-12-11)
+
+Five open points were raised after the report. Status, with evidence:
+
+| # | Point | Status |
+|---|---|---|
+| 1 | Mac (M1) Python 3.11 venv | **Partly verified.** Read-only inspection of `~/footnol` on the Mac: `.venv` built from Homebrew Python **3.11.18**, pinned numpy 2.4.6 / pandas 3.1.2 / matplotlib 3.11.2 / mplsoccer 1.8.1 / pytest 9.2.0, editable `footnol` install; last pytest run collected 62 tests and left no `lastfailed` record (no failures). That checkout is at Day 1 (`d0ffdbe`); pyarrow and ruff are not installed, so **Day 2 is not verified on the Mac**. The session's shell on the device is a Linux VM and cannot run the Mac's Python. |
+| 2 | Test count (README 105 vs report 106) | **Resolved.** 105 was the count before the `possession_profile` test; `fed29c3` collects **106**. After this follow-up: **108** (2 new possession tests), all passing; README updated. |
+| 3 | Own-goal reconciliation (1,025 / 1,026) | **Resolved.** Match 3754208, 6:57: Liverpool win the ball inside City's free-kick chain, StatsBomb opens no new possession, Mangala's clearance goes in. `Own Goal For` by the team without possession now sets `opponent_goal` (pipeline v2.4, league reprocessed: 380/380, 0 errors). Goals reconcile **1,026 / 1,026**. Test added; it fails on the old code. |
+| 4 | 91 shots in the opponent's chain | **Investigated, not re-segmented.** New `opponent_chain_shots` + `scripts/transition_shots.py`. Median 4.0 s from loss to shot, regain at median x 84.7, 15 goals (16.5%). 58 such quick high-regain shots sit inside chains vs 83 recorded as separate possessions (~41% hidden from own-team possession columns). A transition segment (regain -> shot) is justified as a Day 3+ option; details in POSSESSION_METHODOLOGY section 7. |
+| 5 | Tactical meaning / team shape | **Open by design (Day 3).** No clustering yet. Event data describes the ball path only; team shape needs tracking data, and the Metrica sample is an unrelated anonymised match that must not be merged with StatsBomb. Any Day 3 cluster must be read as a ball-path pattern. |
