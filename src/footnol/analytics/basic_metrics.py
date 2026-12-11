@@ -69,6 +69,24 @@ def is_on_target(shots: pd.DataFrame) -> pd.Series:
     return shots["shot_outcome"].isin(SHOT_ON_TARGET_OUTCOMES)
 
 
+def period_clock(events: pd.DataFrame) -> pd.Series:
+    """Seconds within the period, forced to be non-decreasing in event order.
+
+    StatsBomb timestamps occasionally jump backwards (e.g. match 3754305 has a
+    first-half event stamped 00:00:00.198 between events at 47:56 and 47:58).
+    Sorting by ``index`` and taking the running maximum per period removes such
+    glitches without dropping the event. Returned in the original row order.
+    """
+    ordered = events.sort_values(["period", "index"])
+    clock = ordered.groupby("period")["time_seconds"].cummax()
+    return clock.reindex(events.index)
+
+
+def count_clock_anomalies(events: pd.DataFrame) -> int:
+    """Number of events whose timestamp is earlier than an earlier-indexed event in the same period."""
+    return int((period_clock(events) > events["time_seconds"] + 1e-9).sum())
+
+
 def _pct(numerator: pd.Series | float, denominator: pd.Series | float):
     """Percentage that stays NaN (not 0 or inf) when the denominator is 0."""
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -110,13 +128,12 @@ def possession_share_by_time(events: pd.DataFrame) -> pd.Series:
     brief opposition touches. Treat it as an estimate, not official possession.
     """
     totals: dict[str, float] = {}
-    for _, period_events in match_events(events).groupby("period"):
-        chains = (
-            period_events.groupby("possession")
-            .agg(start=("time_seconds", "min"), team=("possession_team", "first"))
-            .sort_values("start")
-        )
-        period_end = period_events["time_seconds"].max()
+    ev = match_events(events).assign(clock=period_clock(events)).sort_values(["period", "index"])
+    for _, period_events in ev.groupby("period"):
+        # chain order and start time come from the first event *by index*, on a monotonic clock
+        chains = period_events.groupby("possession", sort=False).agg(
+            start=("clock", "first"), team=("possession_team", "first"))
+        period_end = period_events["clock"].max()
         durations = (chains["start"].shift(-1).fillna(period_end) - chains["start"]).clip(lower=0)
         for team, seconds in durations.groupby(chains["team"]).sum().items():
             totals[team] = totals.get(team, 0.0) + float(seconds)
@@ -128,7 +145,8 @@ def possession_share_by_time(events: pd.DataFrame) -> pd.Series:
 # Minutes played (derived from events, not lineup spells; see the loader)
 # --------------------------------------------------------------------------- #
 def _period_lengths(events: pd.DataFrame) -> dict[int, float]:
-    return match_events(events).groupby("period")["time_seconds"].max().astype(float).to_dict()
+    ev = match_events(events)
+    return period_clock(ev).groupby(ev["period"]).max().astype(float).to_dict()
 
 
 def player_minutes(events: pd.DataFrame) -> pd.DataFrame:
@@ -149,9 +167,10 @@ def player_minutes(events: pd.DataFrame) -> pd.DataFrame:
         for p in row.tactics_lineup or []:
             spells[p["player_id"]] = {"team": row.team, "player": p["player"], "on": (1, 0.0), "off": None}
 
-    ev = match_events(events).sort_values(["period", "index"])
+    ev = match_events(events)
+    ev = ev.assign(clock=period_clock(ev)).sort_values(["period", "index"])
     for row in ev.itertuples():
-        moment = (int(row.period), float(row.time_seconds))
+        moment = (int(row.period), float(row.clock))
         if row.event_type == "Substitution":
             if pd.notna(row.player_id) and int(row.player_id) in spells:
                 spells[int(row.player_id)]["off"] = moment

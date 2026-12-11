@@ -114,3 +114,12 @@ def test_reconcile_goals(events):
     assert bm.reconcile_goals(ts, match) == {"Home FC": (1, 1), "Away FC": (1, 1)}
     with pytest.raises(ValueError, match="goal mismatch"):
         bm.reconcile_goals(ts, {**match, "home_score": 2})
+
+
+def test_period_clock_repairs_backward_timestamps(events):
+    broken = events.copy()
+    broken.loc[broken["event_id"] == "e9", "time_seconds"] = 0.5   # glitch: 00:00:00.5 in the middle of P1
+    assert bm.count_clock_anomalies(broken) == 1
+    clock = bm.period_clock(broken)
+    assert clock[broken["event_id"] == "e9"].item() == pytest.approx(125.0)  # held at previous event (e8)
+    assert bm.possession_share_by_time(broken)["Home FC"] == pytest.approx(100 * 240 / 420)

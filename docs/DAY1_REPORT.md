@@ -50,7 +50,7 @@ All were checked visually; five downscaled copies are committed in `docs/images/
 ## 4. Test results
 
 * Fresh clone, no data: **61 passed, 1 skipped** (the real-data integration test skips when nothing is cached).
-* After running the scripts: **62 passed** (~2.4 s).
+* After running the scripts: **62 passed** (~2.4 s) at the time of the report; a 63rd test (logo) was added afterwards, so the current Day 1 total is **63**.
 * Additional checks: goals = official score (3/3 matches); pass, completed-pass, shot and xG totals
   identical to `mplsoccer.Sbopen` (3/3); both notebooks execute; `git status` clean after a full run.
 
