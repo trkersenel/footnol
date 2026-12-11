@@ -16,7 +16,27 @@ discovery is the goal.
 AI Tactical Assistant (evidence-based answers built on the modules above; no LLM until there is real
 analysis for it to explain).
 
-## Current stage: Day 2 (season intelligence and possession sequences)
+## Current stage: Day 3 (first pattern-discovery experiment)
+
+**Day 3** ([docs/DAY3_REPORT.md](docs/DAY3_REPORT.md), [methodology](docs/CLUSTERING_METHODOLOGY.md),
+[interpretation](docs/CLUSTER_INTERPRETATION.md)):
+
+* **Leakage-safe clustering pipeline:** 63,199 possessions from all 380 matches, split **by match**
+  (266 training / 114 held-out, seed 2016); scaling and K-Means fitted on training matches only
+  (scikit-learn `Pipeline`); outcome columns (shots, goals, xG, end location, outcome) refused as inputs.
+* **Seven documented style features** (start x, passes, tempo, forward-pass ratio, pass length, central
+  share, carry share) chosen from 21 candidates; every exclusion has a reason.
+* **Result, stated honestly:** a 5-cluster K-Means partition is reproducible (seed ARI ≥ 0.93, match
+  bootstrap ≥ 0.90, season halves 0.96, present in all 380 matches), but structure is weak (silhouette
+  0.19 vs 0.12 null), Ward disagrees (ARI 0.38), and **open play alone fails the stability threshold**.
+  These are regions of a continuous style space, two of them mostly restart situations, **not
+  discovered tactics**. Arsenal: 42.5% long multi-player possessions vs 34.6% for the rest of the league.
+
+<p>
+<img src="docs/images/clusters_football_metrics.png" width="48%" alt="Clusters in football terms">
+<img src="docs/images/clusters_arsenal_vs_league.png" width="48%" alt="Arsenal cluster shares vs the league">
+</p>
+
 
 **Day 2** (all numbers in [docs/SEASON_ANALYSIS.md](docs/SEASON_ANALYSIS.md) and [docs/DAY2_REPORT.md](docs/DAY2_REPORT.md)):
 
@@ -34,7 +54,7 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-115 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
+151 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
@@ -103,6 +123,14 @@ python scripts/possession_analysis.py
 python scripts/build_features.py
 python scripts/transition_shots.py
 ```
+
+Day 3 (pattern discovery; needs the 380-match league at pipeline v2.6):
+
+```bash
+python scripts/run_pattern_discovery.py --k 5 --alt-k 3
+```
+
+About 2 minutes and 1.3 GB peak memory; tables in `data/processed/clustering/`, figures `clusters_*.png`.
 
 1. Arsenal's 38 matches (idempotent; re-runs skip finished matches).
 2. All 380 matches for the league baseline (~1.1 GB raw JSON downloaded once, ~2.5 min processing).

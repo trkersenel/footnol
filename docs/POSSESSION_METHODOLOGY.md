@@ -84,6 +84,10 @@ left). Zone names combine both, e.g. `attacking_third_centre`. Boundaries belong
 | `n_goals`, `has_goal` | number of own goals (shot outcome Goal + `Own Goal For` for the possession team); `has_goal = n_goals > 0` |
 | `has_shot` | at least one own shot (`n_shots > 0`) |
 | `n_opponent_shots, opponent_xg, n_opponent_goals, opponent_goal` | shots, xG and goals (shot goals + `Own Goal For`) of the team without possession inside this chain (assumption 3); `opponent_goal = n_opponent_goals > 0` |
+| `forward_distance`, `lateral_distance` | sum of positive x steps / absolute y steps along the **ordered** ball path (each own on-ball event's location, then its end if the ball got there: completed-pass end, carry end); v2.6 |
+| `n_final_third_entries` | steps of that path from x < 80 to x ≥ 80 (outcome-adjacent: not a clustering input); v2.6 |
+| `central_share` | share of own on-ball events with 26.7 ≤ y ≤ 53.3; v2.6 |
+| `mean_pass_length`, `n_long_passes` | mean StatsBomb `pass.length` of own attempts (yd; NaN without passes) and attempts ≥ 35 yd (= 32 m); v2.6 |
 | `reached_attacking_third` | `max_x ≥ 80` |
 | `is_counter` | `play_pattern == "From Counter"` (StatsBomb's own definition) |
 | `from_restart` | play pattern From Corner / Free Kick / Throw In / Goal Kick / Kick Off ("From Keeper" is open play) |

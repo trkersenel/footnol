@@ -161,7 +161,7 @@ dtypes above, including nullable integers and NaN vs 0).
 | `lineups` | one per player on the team sheet | section 3 |
 | `team_match` | 2 per match | `team_match_summary`: passes, completed, completion %, shots, on target, shot goals, own goals for, goals, xG, npxG, two possession estimates |
 | `player_match` | one per player who appeared | `player_match_summary`: minutes (events), passes, completed, shots, on target, goals, assists, key passes, chances created, xG, main position |
-| `possessions` | one per playable possession | 47 columns, defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
+| `possessions` | one per playable possession | 53 columns (v2.6), defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
 | `manifests/<match_id>.json` | one per match | pipeline version, raw file sizes, validation warnings, possession validation, summary |
 | `match_summary.csv` | one per match | match_id, match_date, home/away team, home/away score (official), n_events, n_passes, n_completed_passes, n_shots, total_xg (both teams), n_possessions, clock_anomalies, validation_warnings, status (`processed`, `skipped_up_to_date`, `failed`), error |
 
@@ -200,3 +200,24 @@ possession team that shows control; Pressure, Duel, Foul, Block, Ball Receipt ar
 `regain_event`, `regain_x`, `regain_y` (first control event of the shooting team after that, its own
 frame; the shot itself if none), `time_loss_to_shot_s`, `time_regain_to_shot_s` (monotonic period clock),
 `n_shooting_team_actions`, shot_x, shot_y, xg, goal. Descriptive: it does not label a sequence a counter.
+
+## 12. Clustering outputs (`scripts/run_pattern_discovery.py`, Day 3)
+
+Written to `data/processed/clustering/` (git-ignored). Labels are 0-based in files and shown as C1..Ck in
+figures and docs (C1 = largest cluster on training matches).
+
+| File | Content |
+|---|---|
+| `summary.json` | pipeline version, seed, scope counts, split sizes, goal reconciliation, candidate quantiles, runtime |
+| `test_matches.csv` | the 114 held-out match ids |
+| `candidate_spearman_train.csv` | Spearman matrix of 21 candidate features (training matches) |
+| `kmeans_k_scan.csv` | per k: inertia, silhouette / Davies-Bouldin / Calinski-Harabasz (train, held-out), cluster share min/max, seed ARI mean/min, replication ARI, length-bins ARI |
+| `null_silhouette.csv` | real vs column-permuted silhouette, k = 2-6 |
+| `robustness.csv` | per candidate k: season-halves ARI, match bootstrap ARI, Ward vs K-Means |
+| `feature_set_sensitivity.csv`, `feature_set_kmeans_metrics.csv` | sets B and C vs A |
+| `open_play_only_metrics.csv`, `dbscan_probe.csv`, `leakage_probe.csv` | sensitivity and probes |
+| `k{K}_profile_{train,test}.csv` | `cluster_interpretation.cluster_profile` (sizes, means, rates) |
+| `k{K}_standardized_inputs_test.csv`, `k{K}_eta_squared_test.csv` | inputs per cluster in SD units; variance explained |
+| `k{K}_match_dispersion.csv`, `k{K}_team_concentration.csv`, `k{K}_team_shares.csv` | spread over matches and teams |
+| `k{K}_arsenal_vs_league.csv` | shares with 95% match-bootstrap intervals |
+| `k{K}_play_pattern.csv`, `k{K}_representatives.csv` | start types per cluster; ids of the 3 possessions closest to each centre |

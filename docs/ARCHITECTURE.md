@@ -46,9 +46,12 @@ Entry points: `scripts/statsbomb_coverage.py`, `scripts/day1_analysis.py`,
 | Analytics | `analytics/season.py` | season results, league table, percentiles, player per-90 from per-match tables | read raw events |
 | Analytics | `analytics/possession_analysis.py` | descriptive answers (definition, n, result, limitations) | claim causes |
 | Analytics | `analytics/features.py` | possession feature table, leakage guard, scaling, redundancy | run machine learning |
+| Analytics | `analytics/clustering.py` | Day 3: scope, style features, match split, sklearn Pipeline (log1p -> scaler -> K-Means), evaluation, Ward/DBSCAN probes, leakage probe | read files or plot |
+| Analytics | `analytics/cluster_interpretation.py` | cluster profiles, representatives, match/team dispersion, team vs league with match-bootstrap intervals | fit models |
 | Orchestration | `pipeline/season.py` | one match at a time -> per-match Parquet + manifest; idempotent, resumable | implement metrics (it calls analytics) |
 | Presentation | `visualization/pitch.py` | coordinate transforms, orientation checks, figures | compute metrics beyond what a plot needs |
 | Presentation | `visualization/possessions.py` | possession figures (start zones, distributions, progression, sequences) | compute metrics |
+| Presentation | `visualization/clusters.py` | k selection, correlation, input profiles, football metrics, location density, representative paths, team vs league | compute metrics |
 | Config | `paths.py`, `config/day1_matches.json` | where data lives; which matches and why | contain logic |
 
 ## 2. Key decisions and trade-offs
@@ -82,6 +85,20 @@ flowchart LR
     PQ --> SEA[season.py: results, league table,<br/>percentiles, player per-90]
     PQ --> PA[possession_analysis.py + figures]
     PQ --> FT[features.py -> feature dataset]
+```
+
+### Day 3 data flow
+
+```mermaid
+flowchart LR
+    PQ[(possession Parquet<br/>380 matches, v2.6)] --> SC[scope >= 3 events, >= 1 pass<br/>+ style features]
+    SC --> SP{split by match<br/>seed 2016}
+    SP -->|266 matches| TR[fit: log1p -> scaler -> K-Means]
+    SP -->|114 matches| TE[transform + predict only]
+    TR --> EV[k scan, seeds, null, bootstrap,<br/>season halves, Ward, DBSCAN]
+    TE --> EV
+    TE --> IN[profiles, representatives,<br/>team vs league]
+    IN --> FIG[clusters_*.png]
 ```
 
 **Storage decision (Day 2).** Per-match Parquet files, no database (brief), chosen over CSV after a

@@ -1,6 +1,8 @@
 # Research note: from possessions to tactical patterns (next experiment)
 
-**Status:** design only. No clustering has been run, and **no tactical patterns have been discovered**.
+**Status:** design written before Day 3. The experiment has now been run: see `DAY3_REPORT.md`
+(stability passed for the primary set, failed for open play; analyst review pending; **no tactical pattern claimed**).
+Deviation from this design: `pass_completion_ratio` was dropped (it leaks turnovers), and `net_progression_x` too (it encodes end x).
 Being able to cluster numbers does not mean the clusters are tactics; that has to be shown.
 
 ## 1. Question
