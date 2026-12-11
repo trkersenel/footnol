@@ -24,9 +24,6 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
-import urllib.error
-import urllib.request
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,6 +32,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from footnol.data.download import DownloadError, RemoteFileNotFound, download_file
 from footnol.paths import STATSBOMB_RAW_DIR
 
 logger = logging.getLogger(__name__)
@@ -542,27 +540,15 @@ class StatsBombLoader:
         if not self.allow_download:
             raise DataNotAvailableError(f"{relative_path} is not cached in {self.cache_dir} and downloads are disabled")
         url = f"{self.base_url}/{relative_path}"
-        logger.info("Downloading %s", url)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".part")
         try:
-            with urllib.request.urlopen(url, timeout=self.timeout) as response, tmp.open("wb") as out:
-                shutil.copyfileobj(response, out)
-            json.loads(tmp.read_bytes())  # never cache a truncated/corrupt file
-        except urllib.error.HTTPError as exc:
-            tmp.unlink(missing_ok=True)
-            if exc.code == 404:
-                raise DataNotAvailableError(f"{relative_path} does not exist in StatsBomb Open Data (HTTP 404)") from exc
-            raise DataLoadError(f"HTTP {exc.code} while downloading {url}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            tmp.unlink(missing_ok=True)
-            raise DataLoadError(f"Could not download {url}: {exc}") from exc
+            # validate: never cache a truncated/corrupt JSON file
+            return download_file(url, path, timeout=self.timeout, validate=lambda p: json.loads(p.read_bytes()))
+        except RemoteFileNotFound as exc:
+            raise DataNotAvailableError(f"{relative_path} does not exist in StatsBomb Open Data (HTTP 404)") from exc
+        except DownloadError as exc:
+            raise DataLoadError(str(exc)) from exc
         except json.JSONDecodeError as exc:
-            tmp.unlink(missing_ok=True)
             raise DataLoadError(f"Downloaded file is not valid JSON: {url}") from exc
-        tmp.replace(path)
-        logger.info("Cached %s (%.1f KB)", path, path.stat().st_size / 1024)
-        return path
 
     def _json(self, relative_path: str) -> Any:
         return read_json(self.fetch(relative_path))

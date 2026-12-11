@@ -290,6 +290,30 @@ def plot_event_heatmap(events: pd.DataFrame, player: str, bins: tuple[int, int] 
     return fig
 
 
+def plot_tracking_heatmap(x, y, title: str, subtitle: str, bins: tuple[int, int] = (21, 14),
+                          pitch_length: float = 105.0, pitch_width: float = 68.0,
+                          source: str = "Data: Metrica Sports sample data") -> plt.Figure:
+    """Continuous-position heatmap from tracking data (Metrica 0-1 coordinates,
+    top-left origin). Colour = share of tracked time spent in each zone."""
+    pitch = Pitch(pitch_type="metricasports", pitch_length=pitch_length, pitch_width=pitch_width,
+                  pitch_color=SURFACE, line_color=PITCH_LINES, linewidth=1.2, line_zorder=2)
+    fig, ax = _new_figure(pitch)
+    stats = pitch.bin_statistic(np.asarray(x), np.asarray(y), statistic="count", bins=bins, normalize=True)
+    mesh = pitch.heatmap(stats, ax=ax, cmap=HEATMAP_CMAP, edgecolor=SURFACE, lw=0.8, zorder=1)
+    _direction_arrow(fig)
+    cax = fig.add_axes([0.64, BAND_Y - 0.008, 0.33, 0.016])
+    cb = fig.colorbar(mesh, cax=cax, orientation="horizontal")
+    cax.set_title(f"share of tracked time per zone (~{pitch_length / bins[0]:.0f} m x {pitch_width / bins[1]:.0f} m)",
+                  fontsize=9, color=TEXT_SECONDARY, loc="left", pad=3)
+    cb.ax.tick_params(labelsize=8, colors=TEXT_SECONDARY, length=2)
+    cb.ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(xmax=1, decimals=1))
+    cb.outline.set_visible(False)
+    _header(fig, title, subtitle)
+    fig.text(0.03, 0.015, f"Continuous positions at 25 Hz, second half rotated so the team always attacks left→right"
+             f"   ·   {source}", ha="left", va="bottom", fontsize=8, color=TEXT_SECONDARY)
+    return fig
+
+
 # --------------------------------------------------------------------------- #
 # 4. Passing network
 # --------------------------------------------------------------------------- #
