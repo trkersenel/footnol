@@ -407,3 +407,37 @@ def plot_passing_network(events: pd.DataFrame, team: str, lineups: pd.DataFrame 
             f"lines: pairs with ≥{min_passes} passes")
     _footer(fig, "Node = mean location of passes made and received · size ∝ involvement · width ∝ passes")
     return fig
+
+
+# --------------------------------------------------------------------------- #
+# Attribution
+# --------------------------------------------------------------------------- #
+STATSBOMB_LOGO_URL = (
+    "https://raw.githubusercontent.com/hudl/open-data/master/img/SB%20-%20Icon%20Lockup%20-%20Colour%20positive.png"
+)
+
+
+def statsbomb_logo_path() -> Path:
+    """Local copy of the StatsBomb logo (downloaded once from the open-data repo, git-ignored)."""
+    from footnol.data.download import download_file
+    from footnol.paths import STATSBOMB_RAW_DIR
+
+    path = STATSBOMB_RAW_DIR / "img" / "statsbomb_logo.png"
+    if not path.exists():
+        download_file(STATSBOMB_LOGO_URL, path)
+    return path
+
+
+def add_logo(fig: plt.Figure, logo_path: str | Path, width: float = 0.11) -> plt.Figure:
+    """Place a logo in the bottom-right corner, on the footer line (clear of titles and legends).
+
+    StatsBomb's open-data terms ask publications to name StatsBomb as the source
+    *and* use its logo, so every published StatsBomb figure should get this.
+    """
+    img = plt.imread(str(logo_path))
+    fig_w, fig_h = fig.get_size_inches()
+    height = width * (img.shape[0] / img.shape[1]) * fig_w / fig_h
+    ax = fig.add_axes([0.97 - width, 0.008, width, height])
+    ax.imshow(img)
+    ax.axis("off")
+    return fig

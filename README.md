@@ -29,7 +29,7 @@ What exists and has been executed and verified:
   coordinate orientation **verified on the data** before plotting.
 * **Tracking exploration** (Metrica, kept separate): format, 25 Hz frames, half-time side switch,
   event-tracking sync check, a continuous tracking heatmap.
-* 62 unit tests and two executed notebooks.
+* 63 unit tests and two executed notebooks.
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free

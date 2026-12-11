@@ -46,8 +46,8 @@ multi-megabyte event files. Download only the matches an experiment uses.
   (`LICENSE.pdf` in the repo).
 * **When publishing, sharing or distributing any analysis based on this data, state StatsBomb as the
   data source and use the StatsBomb logo** (from their Media Pack: <https://statsbomb.com/media-pack/>).
-  FOOTNOL figures carry a "Data: Hudl StatsBomb Open Data" footer, and the README shows the logo. Add the
-  logo to any figure you post publicly (on Day 2 this becomes part of the figure template).
+  FOOTNOL's StatsBomb figures carry a "Data: Hudl StatsBomb Open Data" footer **and the StatsBomb logo**
+  (`pitch.add_logo`, logo downloaded once from the open-data repo into `data/raw/statsbomb/img/`).
 * Do not redistribute the raw files: link to the official repository instead (this repo does that).
 
 ### Metrica Sports sample data

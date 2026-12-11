@@ -46,6 +46,11 @@ def main() -> None:
     loader = StatsBombLoader()
     meta = loader.matches(cfg["competition_id"], cfg["season_id"]).set_index("match_id")
     team = cfg["team"]
+    logo = pitch.statsbomb_logo_path()
+
+    def save(fig, name):
+        pitch.save_figure(pitch.add_logo(fig, logo), VISUALIZATION_DIR / name)
+
     for d in (METRICS_DIR, REPORTS_DIR, VISUALIZATION_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
@@ -71,20 +76,15 @@ def main() -> None:
                    md(ps[ps["team"] == team].drop(columns=["match_id", "team", "player_id"])), ""]
 
         tag = f"{mid}"
-        pitch.save_figure(pitch.plot_pass_map(events, team, title=f"{team} pass map · {m['label']}"),
-                          VISUALIZATION_DIR / f"pass_map_{team.lower()}_{tag}.png")
-        pitch.save_figure(pitch.plot_shot_map(events, team, title=f"{team} shots · {m['label']}", lineups=lineups),
-                          VISUALIZATION_DIR / f"shot_map_{team.lower()}_{tag}.png")
+        save(pitch.plot_pass_map(events, team, title=f"{team} pass map · {m['label']}"), f"pass_map_{team.lower()}_{tag}.png")
+        save(pitch.plot_shot_map(events, team, title=f"{team} shots · {m['label']}", lineups=lineups), f"shot_map_{team.lower()}_{tag}.png")
         if m["role"] == "primary demo match":
-            pitch.save_figure(pitch.plot_pass_map(events, team, player=FOCUS_PLAYER,
-                                                  title=f"{FOCUS_PLAYER} pass map · {m['label']}"),
-                              VISUALIZATION_DIR / f"pass_map_ozil_{tag}.png")
-            pitch.save_figure(pitch.plot_event_heatmap(events, FOCUS_PLAYER,
-                                                       title=f"{FOCUS_PLAYER}: event-location heatmap · {m['label']}"),
-                              VISUALIZATION_DIR / f"event_heatmap_ozil_{tag}.png")
-            pitch.save_figure(pitch.plot_passing_network(events, team, lineups,
-                                                         title=f"{team} passing network · {m['label']}"),
-                              VISUALIZATION_DIR / f"passing_network_{team.lower()}_{tag}.png")
+            save(pitch.plot_pass_map(events, team, player=FOCUS_PLAYER,
+                                                  title=f"{FOCUS_PLAYER} pass map · {m['label']}"), f"pass_map_ozil_{tag}.png")
+            save(pitch.plot_event_heatmap(events, FOCUS_PLAYER,
+                                                       title=f"{FOCUS_PLAYER}: event-location heatmap · {m['label']}"), f"event_heatmap_ozil_{tag}.png")
+            save(pitch.plot_passing_network(events, team, lineups,
+                                                         title=f"{team} passing network · {m['label']}"), f"passing_network_{team.lower()}_{tag}.png")
         logger.info("match %s done", mid)
 
     teams = pd.concat(team_rows, ignore_index=True)

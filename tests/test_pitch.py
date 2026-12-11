@@ -75,3 +75,17 @@ def test_plots_return_figures(raw_events, plot, tmp_path):
     }[plot]()
     out = pitch.save_figure(fig, tmp_path / f"{plot}.png", dpi=40)
     assert out.exists() and out.stat().st_size > 0
+
+
+def test_add_logo_places_image_axes(raw_events, tmp_path):
+    import matplotlib.pyplot as plt
+
+    logo = tmp_path / "logo.png"
+    plt.imsave(logo, np.ones((20, 80, 3)))
+    fig = pitch.plot_shot_map(normalize_events(raw_events, match_id=1), "Home FC")
+    n_axes = len(fig.axes)
+    pitch.add_logo(fig, logo)
+    assert len(fig.axes) == n_axes + 1
+    x0, y0, w, h = fig.axes[-1].get_position().bounds
+    assert x0 + w <= 0.971 and y0 >= 0                  # inside the bottom-right corner
+    plt.close(fig)

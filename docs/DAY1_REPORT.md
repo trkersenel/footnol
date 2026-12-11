@@ -10,18 +10,18 @@ environment from the pinned requirements, then every test, script and notebook r
 | Deliverable | Status | Evidence |
 |---|---|---|
 | Clean repository structure | ✅ | brief's layout + justified additions (README, "Repository structure") |
-| Working Python environment | ✅ cloud · ⚠️ **Mac not verified** | clean Python 3.11 env passes everything; deps resolve to wheels for `aarch64-apple-darwin`. The Mac itself could not be inspected from this session, so run the README setup there |
+| Working Python environment | ✅ cloud · ✅ Mac tests pass · ⏳ Mac venv | clean Python 3.11 env passes everything; on the M1 the tests passed (61 + 1 skipped), but in the global Python 3.13 by accident; the 3.11 `.venv` setup is now in the README |
 | `requirements.txt` | ✅ | exact pins; `requirements-dev.txt` for pytest + Jupyter |
 | StatsBomb exploration report | ✅ | `docs/DATASET_EXPLORATION.md` + generated `statsbomb_coverage.md` |
 | Competition, season, team, matches identified | ✅ | Arsenal · Premier League 2015/16 (`2/27`) · 3 matches in `config/day1_matches.json` |
 | Reusable JSON loader | ✅ | `footnol.data.loader` (cache, schema, raw access, validation, logging) |
 | Basic team statistics | ✅ | `team_match_summary`; goals reconcile with official scores |
 | Basic player statistics | ✅ | `player_match_summary`, `aggregate_player_summaries`, event-derived minutes |
-| Pass map | ✅ | 3 team maps + Özil |
+| Pass map | ✅ | 3 team maps + Özil; all StatsBomb figures carry the StatsBomb logo |
 | Shot map | ✅ | 3 matches, xG-sized markers |
 | Player event-location heatmap | ✅ | Özil, labelled as event locations |
 | Passing network | ✅ | Arsenal vs Manchester United (beyond the minimum) |
-| Initial unit tests | ✅ | 62 tests |
+| Initial unit tests | ✅ | 63 tests; GitHub Actions CI on Ubuntu + macOS (Apple Silicon), Python 3.11 |
 | README, data dictionary, architecture, data README | ✅ | `README.md`, `docs/`, `data/README.md` |
 | Tracking exploration report | ✅ | `docs/TRACKING_EXPLORATION.md` + tracking heatmap |
 | Limitations and next steps | ✅ | this file + dataset report, section 10 |
@@ -66,16 +66,15 @@ All were checked visually; five downscaled copies are committed in `docs/images/
 | `mplsoccer` `draw()` ignores later `subplots_adjust` | Create axes at exact figure coordinates, then `pitch.draw(ax=...)` |
 | `pandas.to_markdown` needs the `tabulate` package | Small Markdown writer instead of a new dependency |
 | Notebook figures rendered twice | Removed the trailing `fig` expression (inline backend already displays it) |
+| First Mac run: `uv` missing, zsh ran inline `# ...` as commands, pip installed into the global Python 3.13 (upgrading pandas, which breaks `fastf1`) | README setup rewritten (plain venv, `python -m pip`, no inline comments); global pandas to be restored to 2.3.3 |
 | Team pass map PNGs were 1.2 MB (comet lines) | Plain lines + end dots (~1.0 MB; ~170 KB for a single player) |
 
 ## 6. Remaining tasks / known gaps
 
-* Run the setup on the M1 and confirm `pytest` passes there.
-* Add the StatsBomb logo to the figure template before posting figures publicly (the README has it).
+* Finish the Python 3.11 `.venv` setup on the M1 and run the scripts there.
 * Only 3 of Arsenal's 38 matches are processed; no season-level or per-90 statistics yet.
 * Possession estimates differ by up to ~4 points between methods; no ball-in-play model yet.
 * Metrica: games 2 and 3 not explored; the cause of the 39% missing ball positions is unverified.
-* No CI (GitHub Actions) yet.
 
 ## 7. Recommended Day 2 plan
 
@@ -87,6 +86,6 @@ All were checked visually; five downscaled copies are committed in `docs/images/
    percentiles against the league.
 4. **Possession-sequence table** (start zone, passes, progression, duration, outcome) as the base for
    the Tactical Playbook. First unsupervised step: cluster build-up sequences and inspect them on the pitch.
-5. **Engineering:** GitHub Actions running `pytest`; logo in the figure template.
+5. **Engineering:** keep CI green; add a lint step (ruff).
 6. **Research check:** compare SoccerNet's game list with PL 2015/16 to see whether any Arsenal match
    exists in both (the precondition for event-video linking).
