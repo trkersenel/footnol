@@ -1,0 +1,31 @@
+{
+  "description": "Matches used for Day 1 experiments. Selected from Arsenal's 38 Premier League 2015/16 matches in StatsBomb Open Data (competition_id=2, season_id=27). IDs were read from data/matches/2/27.json, not invented.",
+  "selection_criteria": [
+    "One win, one loss and one draw, mixing home and away games, so metrics are not tuned to a single game state.",
+    "Each match exercises an edge case the code must handle: several goals, an own goal plus red cards, and a high-scoring draw.",
+    "Keep the Day 1 download small (~10 MB of events) as required by the brief."
+  ],
+  "competition_id": 2,
+  "season_id": 27,
+  "team": "Arsenal",
+  "matches": [
+    {
+      "match_id": 3754171,
+      "label": "Arsenal 3-0 Manchester United (2015-10-04, MW8)",
+      "role": "primary demo match",
+      "reason": "Home win with three Arsenal goals, so the shot map shows both goals and non-goal shots."
+    },
+    {
+      "match_id": 3754217,
+      "label": "Chelsea 2-0 Arsenal (2015-09-19, MW6)",
+      "role": "edge-case match",
+      "reason": "Away loss containing an own goal (Own Goal For/Against events), a red card and a second yellow: tests goal reconciliation and on-pitch windows."
+    },
+    {
+      "match_id": 3754305,
+      "label": "Liverpool 3-3 Arsenal (2016-01-13, MW21)",
+      "role": "comparison match",
+      "reason": "Away draw with six goals: a second, very different game for team/player comparisons."
+    }
+  ]
+}

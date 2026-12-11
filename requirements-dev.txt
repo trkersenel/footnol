@@ -1,0 +1,5 @@
+# Development tools: tests and notebooks. Kept separate from runtime deps so a
+# future API/service image does not ship Jupyter.
+-r requirements.txt
+pytest==9.2.0
+notebook==7.6.6

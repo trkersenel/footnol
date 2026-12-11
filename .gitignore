@@ -1,0 +1,29 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# --- Environments ---
+.venv/
+venv/
+.env
+
+# --- OS / editors ---
+.DS_Store
+.vscode/
+.idea/
+
+# --- Data: never commit raw datasets or generated outputs ---
+# Raw StatsBomb / Metrica files are re-downloadable and carry their own licences.
+data/raw/**
+!data/raw/**/
+!data/raw/**/.gitkeep
+# Generated metrics, reports and figures are reproducible from scripts.
+data/processed/**
+!data/processed/.gitkeep
+# Partially downloaded files
+*.part
