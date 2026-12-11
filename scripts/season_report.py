@@ -24,6 +24,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from footnol.analytics import season as se  # noqa: E402
+from footnol.analytics.season import possession_profile  # noqa: E402
 from footnol.data.loader import StatsBombLoader  # noqa: E402
 from footnol.paths import CONFIG_DIR, METRICS_DIR, REPORTS_DIR, VISUALIZATION_DIR  # noqa: E402
 from footnol.pipeline.season import SeasonStore  # noqa: E402
@@ -34,7 +35,7 @@ COMPARE = [
     "xg_against_per_match", "shots_per_match", "shots_against_per_match", "pass_completion_pct",
     "avg_possession_pass_share", "avg_possession_time_share",
 ]
-POSSESSION_COMPARE = ["possessions_per_match", "share_reaching_final_third", "share_ending_in_shot",
+POSSESSION_COMPARE = ["possessions_per_match", "share_reaching_attacking_third", "share_ending_in_shot",
                       "xg_per_possession", "avg_passes", "avg_duration_s", "share_counter"]
 
 
@@ -47,21 +48,6 @@ def md(df: pd.DataFrame, floatfmt: int = 2) -> str:
         return "" if v is None else str(v)
     head = "| " + " | ".join(map(str, df.columns)) + " |\n|" + "---|" * len(df.columns)
     return "\n".join([head, *["| " + " | ".join(fmt(v) for v in r) + " |" for r in df.itertuples(index=False)]])
-
-
-def possession_profile(poss: pd.DataFrame) -> pd.DataFrame:
-    """Per-team possession style indicators (per match and per possession)."""
-    g = poss.groupby("team")
-    return pd.DataFrame({
-        "possessions": g.size(),
-        "possessions_per_match": g.size() / g["match_id"].nunique(),
-        "share_reaching_final_third": 100 * g["reached_final_third"].mean(),
-        "share_ending_in_shot": 100 * g["has_shot"].mean(),
-        "xg_per_possession": g["xg"].mean(),
-        "avg_passes": g["n_passes"].mean(),
-        "avg_duration_s": g["duration_s"].mean(),
-        "share_counter": 100 * g["is_counter"].mean(),
-    })
 
 
 def percentile_chart(p: pd.DataFrame, team: str, title: str, path) -> None:

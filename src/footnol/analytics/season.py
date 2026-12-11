@@ -147,3 +147,18 @@ def player_season_summary(player_match: pd.DataFrame, team: str,
     out["meets_min_minutes"] = out["minutes"].fillna(0) >= min_minutes
     out["goals_minus_xg"] = out["goals"] - out["xg"]
     return out.reset_index().sort_values("minutes", ascending=False).reset_index(drop=True)
+
+
+def possession_profile(poss: pd.DataFrame) -> pd.DataFrame:
+    """Per-team possession style indicators (per match and per possession)."""
+    g = poss.groupby("team")
+    return pd.DataFrame({
+        "possessions": g.size(),
+        "possessions_per_match": g.size() / g["match_id"].nunique(),
+        "share_reaching_attacking_third": 100 * g["reached_attacking_third"].mean(),
+        "share_ending_in_shot": 100 * g["has_shot"].mean(),
+        "xg_per_possession": g["xg"].mean(),
+        "avg_passes": g["n_passes"].mean(),
+        "avg_duration_s": g["duration_s"].mean(),
+        "share_counter": 100 * g["is_counter"].mean(),
+    })

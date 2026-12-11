@@ -129,3 +129,16 @@ def test_player_per90_and_missing_minutes():
     assert np.isnan(ps.loc["P3", "goals_per90"])                     # unknown minutes -> NaN
     assert ps.loc["P3", "matches_minutes_unknown"] == 1
     assert np.isnan(ps.loc["P2", "pass_completion_pct"])             # 0 passes -> NaN
+
+
+def test_possession_profile_uses_current_possession_columns(raw_events):
+    from footnol.analytics.possessions import extract_possessions
+    from footnol.data.loader import normalize_events
+
+    poss = extract_possessions(normalize_events(raw_events, match_id=1))
+    prof = se.possession_profile(poss)
+    assert set(prof.index) == {"Home FC", "Away FC"}
+    assert prof.loc["Home FC", "possessions"] == 2
+    assert prof.loc["Home FC", "share_ending_in_shot"] == 50.0           # possession 3 of 1 and 3
+    # possession 1 completes a pass ending at x = 80, which belongs to the attacking third
+    assert prof.loc["Home FC", "share_reaching_attacking_third"] == 100.0
