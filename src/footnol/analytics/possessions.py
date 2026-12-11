@@ -62,9 +62,14 @@ POSSESSION_COLUMNS = [
     "n_events", "n_events_total", "n_passes", "n_completed_passes", "n_forward_passes",
     "n_completed_forward_passes", "n_carries", "n_dribbles", "n_shots", "n_players",
     "xg", "has_shot", "n_goals", "has_goal", "n_opponent_shots", "opponent_xg", "n_opponent_goals", "opponent_goal",
-    "reached_attacking_third", "is_counter", "from_restart",
+    "forward_distance", "lateral_distance", "n_final_third_entries", "central_share", "mean_pass_length",
+    "n_long_passes", "reached_attacking_third", "is_counter", "from_restart",
     "next_possession_team", "next_play_pattern", "end_reason", "outcome",
 ]
+
+
+# Long pass: >= 35 yards (StatsBomb units are yards; 35 yd = 32 m, the usual long-ball cut-off).
+LONG_PASS_YARDS = 35.0
 
 
 def zone(x: float, y: float) -> str | None:
@@ -214,6 +219,28 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     ]).dropna()
     g_path = path.groupby("possession")
 
+    # Ordered ball path (start of each own action, then its end if the ball got there):
+    # forward / lateral distance travelled, final-third entries.
+    ordered = pd.concat([
+        own[["possession", "index", "location_x", "location_y"]].set_axis(["possession", "index", "x", "y"], axis=1)
+        .assign(_step=0),
+        own.loc[completed, ["possession", "index", "pass_end_x", "pass_end_y"]]
+        .set_axis(["possession", "index", "x", "y"], axis=1).assign(_step=1),
+        own.loc[carries, ["possession", "index", "carry_end_x", "carry_end_y"]]
+        .set_axis(["possession", "index", "x", "y"], axis=1).assign(_step=1),
+    ]).dropna(subset=["x", "y"]).sort_values(["possession", "index", "_step"], kind="stable")
+    step_dx = ordered.groupby("possession")["x"].diff()
+    step_dy = ordered.groupby("possession")["y"].diff()
+    prev_x = ordered.groupby("possession")["x"].shift()
+    entry = (prev_x < X_EDGES[1]) & (ordered["x"] >= X_EDGES[1])
+    path_sums = pd.DataFrame({"possession": ordered["possession"], "_fwd": step_dx.clip(lower=0).fillna(0.0),
+                              "_lat": step_dy.abs().fillna(0.0), "_entry": entry.astype(int)}
+                             ).groupby("possession").sum()
+    loc_y = own["location_y"]
+    central = own.assign(_central=((loc_y >= Y_EDGES[0]) & (loc_y <= Y_EDGES[1])).astype(float))
+    pass_len = own.loc[is_pass & own["pass_length"].notna(), ["possession", "pass_length"]]
+    g_len = pass_len.groupby("possession")["pass_length"]
+
     forward = is_pass & ((own["pass_end_x"] - own["location_x"]) > 0)
     shots = own["event_type"] == "Shot"
     flags = own.assign(_pass=is_pass, _completed=completed, _forward=forward, _fc=forward & completed,
@@ -273,6 +300,13 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["n_opponent_goals"] = (opp_shot_goals.reindex(keep, fill_value=0)
                                + opp_og.groupby("possession").size().reindex(keep, fill_value=0)).astype(int)
     out["opponent_goal"] = out["n_opponent_goals"] > 0
+    out["forward_distance"] = path_sums["_fwd"].reindex(keep, fill_value=0.0).astype(float)
+    out["lateral_distance"] = path_sums["_lat"].reindex(keep, fill_value=0.0).astype(float)
+    out["n_final_third_entries"] = path_sums["_entry"].reindex(keep, fill_value=0).astype(int)
+    out["central_share"] = central.groupby("possession")["_central"].mean().reindex(keep).astype(float)
+    out["mean_pass_length"] = g_len.mean().reindex(keep).astype(float)          # NaN without passes
+    out["n_long_passes"] = (pass_len["pass_length"] >= LONG_PASS_YARDS).groupby(
+        pass_len["possession"]).sum().reindex(keep, fill_value=0).astype(int)
     out["reached_attacking_third"] = out["max_x"] >= X_EDGES[1]
     out["is_counter"] = out["play_pattern"] == "From Counter"
     out["from_restart"] = out["play_pattern"].isin(RESTART_PATTERNS)
@@ -424,3 +458,25 @@ def opponent_chain_shots(events: pd.DataFrame) -> pd.DataFrame:
                 "xg": shot["shot_xg"], "goal": shot["shot_outcome"] == "Goal",
             })
     return pd.DataFrame(rows, columns=OPPONENT_CHAIN_SHOT_COLUMNS)
+
+
+def ordered_path(events: pd.DataFrame, possession: int) -> pd.DataFrame:
+    """Ordered ball path of one possession (same definition as ``forward_distance``):
+    each own on-ball event's location, followed by its end if the ball got there
+    (completed pass end, carry end). Columns: index, event_type, x, y."""
+    _require_single_match(events, "ordered_path")
+    ev = match_events(events)
+    own = ev[(ev["possession"] == possession) & (ev["team"] == ev["possession_team"])
+             & ~ev["event_type"].isin(ADMIN_EVENT_TYPES) & ev["location_x"].notna()]
+    if own.empty:
+        raise ValueError(f"possession {possession} has no own on-ball event")
+    own = own[own["period"] == own["period"].iloc[0]]
+    completed = (own["event_type"] == "Pass") & own["pass_outcome"].isna()
+    carries = own["event_type"] == "Carry"
+    cols = ["index", "event_type"]
+    path = pd.concat([
+        own[cols + ["location_x", "location_y"]].set_axis(cols + ["x", "y"], axis=1).assign(_step=0),
+        own.loc[completed, cols + ["pass_end_x", "pass_end_y"]].set_axis(cols + ["x", "y"], axis=1).assign(_step=1),
+        own.loc[carries, cols + ["carry_end_x", "carry_end_y"]].set_axis(cols + ["x", "y"], axis=1).assign(_step=1),
+    ]).dropna(subset=["x", "y"]).sort_values(["index", "_step"], kind="stable")
+    return path.drop(columns="_step").reset_index(drop=True)

@@ -267,3 +267,31 @@ def test_opponent_chain_shots_per_match_equals_whole_and_needs_only_listed_colum
     slim = opponent_chain_shots(both[OPPONENT_CHAIN_SHOT_EVENT_COLUMNS])
     pd.testing.assert_frame_equal(whole, slim)
     assert len(whole) == 2 and set(whole["match_id"]) == {1, 2}
+
+
+def test_ordered_path_features_hand_checked(poss):
+    """Possession 1: (60,40) -> pass -> (80,30), then an incomplete pass from (80,30).
+    Possession 3: (90,40) -> (110,40), shot (110,40), (95,30) -> (105,35), shot (105,35)."""
+    p1, p3 = poss.loc[1], poss.loc[3]
+    assert p1["forward_distance"] == pytest.approx(20.0) and p1["lateral_distance"] == pytest.approx(10.0)
+    assert p1["n_final_third_entries"] == 1 and p1["central_share"] == pytest.approx(1.0)
+    assert p1["mean_pass_length"] == pytest.approx(22.4) and p1["n_long_passes"] == 0   # e5 has no length
+    assert p3["forward_distance"] == pytest.approx(30.0) and p3["lateral_distance"] == pytest.approx(15.0)
+    assert p3["n_final_third_entries"] == 0                                    # starts inside the final third
+    assert pd.isna(p3["mean_pass_length"])                                     # lengths absent in the fixture
+
+
+def test_long_pass_count_uses_35_yards(events):
+    ev = events.copy()
+    ev.loc[ev["event_id"] == "e4", "pass_length"] = 35.0                   # exactly the threshold
+    ev.loc[ev["event_id"] == "e5", "pass_length"] = 34.9
+    p = extract_possessions(ev).set_index("possession")
+    assert p.loc[1, "n_long_passes"] == 1 and p.loc[1, "mean_pass_length"] == pytest.approx(34.95)
+
+
+def test_ordered_path_follows_event_order(events):
+    from footnol.analytics.possessions import ordered_path
+    path = ordered_path(events, 1)
+    assert list(zip(path["x"], path["y"], strict=True)) == [(60.0, 40.0), (80.0, 30.0), (80.0, 30.0)]
+    with pytest.raises(ValueError, match="no own on-ball"):
+        ordered_path(events, 99)

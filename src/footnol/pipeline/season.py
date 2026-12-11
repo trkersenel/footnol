@@ -51,7 +51,7 @@ from footnol.paths import PROCESSED_DIR
 logger = logging.getLogger(__name__)
 
 # Bump when processing logic changes: every match is then rebuilt on the next run.
-PIPELINE_VERSION = "2.5"  # 2.5: n_goals / n_opponent_goals counts, goal equality check, outcome "shot_no_goal"
+PIPELINE_VERSION = "2.6"  # 2.6: ordered-path features (forward/lateral distance, final-third entries, central share, pass length)
 TABLES = ("events", "lineups", "team_match", "player_match", "possessions")
 SUMMARY_COLUMNS = [
     "match_id", "match_date", "home_team", "away_team", "home_score", "away_score",
