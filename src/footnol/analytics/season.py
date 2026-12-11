@@ -98,6 +98,11 @@ def league_table(results: pd.DataFrame) -> pd.DataFrame:
 LOWER_IS_BETTER = frozenset({"goals_against_per_match", "xg_against_per_match", "shots_against_per_match", "losses"})
 
 
+# Style descriptors: neither direction is "better"; the percentile then means "higher than X% of teams".
+STYLE_METRICS = frozenset({"possessions_per_match", "avg_passes", "avg_duration_s", "share_counter",
+                           "avg_possession_pass_share", "avg_possession_time_share", "passes_per_match"})
+
+
 def league_percentiles(table: pd.DataFrame, team: str, metrics: list[str]) -> pd.DataFrame:
     """Where ``team`` ranks among all teams in ``table`` for each metric.
 
@@ -115,7 +120,8 @@ def league_percentiles(table: pd.DataFrame, team: str, metrics: list[str]) -> pd
         rank = int((values < v).sum() + 1) if better_low else int((values > v).sum() + 1)
         rows.append({"metric": m, "value": v, "league_median": float(values.median()),
                      "rank": rank, "of": len(values), "percentile": round(100.0 * beats / len(others), 1),
-                     "direction": "lower is better" if better_low else "higher is better"})
+                     "direction": "style: higher = more" if m in STYLE_METRICS
+                     else ("lower is better" if better_low else "higher is better")})
     return pd.DataFrame(rows)
 
 

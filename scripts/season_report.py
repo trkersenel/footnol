@@ -80,7 +80,7 @@ def percentile_chart(p: pd.DataFrame, team: str, title: str, path) -> None:
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
     ax.spines["bottom"].set_color(pitch.PITCH_LINES)
-    ax.set_xlabel("percentile vs the other teams (100 = best; direction per metric)", fontsize=9,
+    ax.set_xlabel("percentile vs the other 19 teams (100 = best; for style metrics: highest)", fontsize=9,
                   color=pitch.TEXT_SECONDARY)
     fig.text(0.03, 0.95, title, fontsize=13, fontweight="bold", color=pitch.TEXT_PRIMARY, va="top")
     fig.text(0.03, 0.895, f"{team} · per-match rates, all 20 teams, all 380 matches · dashed line = median team",
@@ -146,7 +146,7 @@ def main() -> None:
                   md(table[["position", "matches", "wins", "draws", "losses", "points", "goals_for", "goals_against",
                             "xg_per_match", "xg_against_per_match", "avg_possession_pass_share"]]), "",
                   f"### {team} percentiles\n", md(perc), "",
-                  "### Possession profile vs league\n", md(poss_perc), ""]
+                  "### Possession profile vs league\n", md(poss_perc, floatfmt=3), ""]
     else:
         lines += ["## League baseline\n",
                   f"Skipped: only {len(processed & set(meta['match_id']))} of {len(meta)} league matches are "
