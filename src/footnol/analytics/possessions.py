@@ -51,7 +51,7 @@ BALL_OUT_PATTERNS = frozenset({"From Throw In", "From Goal Kick", "From Corner"}
 # Zones: thirds along x (own goal -> opponent goal) x channels along y (team's left -> right).
 X_EDGES = (40.0, 80.0)
 Y_EDGES = (80.0 / 3, 160.0 / 3)
-THIRDS = ("defensive_third", "middle_third", "final_third")
+THIRDS = ("defensive_third", "middle_third", "attacking_third")
 CHANNELS = ("left", "centre", "right")
 
 POSSESSION_COLUMNS = [
@@ -61,7 +61,7 @@ POSSESSION_COLUMNS = [
     "max_x", "min_y", "max_y", "width_y", "net_progression_x",
     "n_events", "n_events_total", "n_passes", "n_completed_passes", "n_forward_passes",
     "n_completed_forward_passes", "n_carries", "n_dribbles", "n_shots", "n_players",
-    "xg", "has_shot", "has_goal", "reached_final_third", "is_counter", "is_set_piece",
+    "xg", "has_shot", "has_goal", "n_opponent_shots", "opponent_xg", "opponent_goal", "reached_attacking_third", "is_counter", "is_set_piece",
     "next_possession_team", "next_play_pattern", "end_reason", "outcome",
 ]
 
@@ -96,13 +96,34 @@ def _path_points(own: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     return xs[keep], ys[keep]
 
 
-def _end_reason(has_goal: bool, has_shot: bool, team: str, next_team, next_pattern) -> str:
-    """Why the possession ended, from the possession itself and the next one.
+END_REASON_TO_OUTCOME = {
+    "goal": "goal",
+    "shot": "shot",
+    "turnover": "turnover",
+    "out_of_play": "out_of_play",
+    "out_of_play_retained": "out_of_play",
+    "period_end": "end_of_period",
+    "foul_won": "other",
+    "foul_or_offside_conceded": "other",
+    "retained_other": "other",
+    "other": "other",
+}
+OUTCOMES = ("goal", "shot", "turnover", "out_of_play", "end_of_period", "other")
 
-    goal > shot > (what happened next): ``period_end`` (no next possession in
-    the period), ``retained_restart`` (same team again, e.g. throw-in after a
-    deflection), ``ball_out`` (opponent restarts with throw-in/goal kick/corner),
-    ``foul_or_offside`` (opponent free kick), ``turnover`` (opponent wins it in play).
+
+def _end_reason(has_goal: bool, has_shot: bool, team: str, next_team, next_pattern) -> str:
+    """Why the possession ended, inferred from the possession and the *next* one.
+
+    Priority: ``goal`` > ``shot`` > what the next possession in the same period
+    shows. None of these labels is recorded by StatsBomb directly; they are
+    inferred from the next chain's team and play pattern:
+
+    * no next possession in the period -> ``period_end``
+    * same team next: restart from throw-in/goal kick/corner -> ``out_of_play_retained``;
+      from a free kick -> ``foul_won``; anything else -> ``retained_other``
+    * opponent next: throw-in/goal kick/corner -> ``out_of_play``; free kick ->
+      ``foul_or_offside_conceded``; open play (Regular Play, From Counter, From Keeper)
+      -> ``turnover``; anything else (e.g. "Other", kick-off) -> ``other``
     """
     if has_goal:
         return "goal"
@@ -111,12 +132,18 @@ def _end_reason(has_goal: bool, has_shot: bool, team: str, next_team, next_patte
     if next_team is None:
         return "period_end"
     if next_team == team:
-        return "retained_restart"
+        if next_pattern in BALL_OUT_PATTERNS:
+            return "out_of_play_retained"
+        if next_pattern == "From Free Kick":
+            return "foul_won"
+        return "retained_other"
     if next_pattern in BALL_OUT_PATTERNS:
-        return "ball_out"
+        return "out_of_play"
     if next_pattern == "From Free Kick":
-        return "foul_or_offside"
-    return "turnover"
+        return "foul_or_offside_conceded"
+    if next_pattern in ("Regular Play", "From Counter", "From Keeper"):
+        return "turnover"
+    return "other"
 
 
 def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
@@ -178,6 +205,10 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
                                         "_shot", "_goal", "_xg"]].sum()
     og = chain_ev[(chain_ev["event_type"] == "Own Goal For") & (chain_ev["team"] == chain_ev["possession_team"])]
     own_goal = og.groupby("possession").size().reindex(keep, fill_value=0) > 0
+    # Shots by the team WITHOUT possession inside this chain (quick transitions before
+    # StatsBomb opens a new possession): recorded here so no shot is lost.
+    opp_shots = chain_ev[(chain_ev["event_type"] == "Shot") & (chain_ev["team"] != chain_ev["possession_team"])]
+    g_opp = opp_shots.groupby("possession")
 
     c = chains.loc[keep]
     out = pd.DataFrame(index=keep)
@@ -213,7 +244,11 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["xg"] = sums["_xg"].astype(float)
     out["has_shot"] = out["n_shots"] > 0
     out["has_goal"] = (sums["_goal"] > 0) | own_goal
-    out["reached_final_third"] = out["max_x"] >= X_EDGES[1]
+    out["n_opponent_shots"] = g_opp.size().reindex(keep, fill_value=0).astype(int)
+    out["opponent_xg"] = g_opp["shot_xg"].sum().reindex(keep, fill_value=0.0).astype(float)
+    opp_goal = (opp_shots["shot_outcome"] == "Goal").astype(bool).groupby(opp_shots["possession"]).any()
+    out["opponent_goal"] = opp_goal.reindex(keep, fill_value=False).astype(bool)
+    out["reached_attacking_third"] = out["max_x"] >= X_EDGES[1]
     out["is_counter"] = out["play_pattern"] == "From Counter"
     out["is_set_piece"] = out["play_pattern"].isin(SET_PIECE_PATTERNS)
     same_period = c["next_period"] == c["first_period"]
@@ -224,27 +259,69 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
         for gl, sh, t, nt, npat in zip(out["has_goal"], out["has_shot"], out["team"],
                                        out["next_possession_team"], out["next_play_pattern"])
     ]
-    out["outcome"] = np.where(out["has_goal"], "goal", np.where(out["has_shot"], "shot", "no_shot"))
+    out["outcome"] = out["end_reason"].map(END_REASON_TO_OUTCOME)
     return out[POSSESSION_COLUMNS].reset_index(drop=True)
 
 
-def possession_report(events: pd.DataFrame, possessions: pd.DataFrame) -> dict:
-    """Coverage numbers that make the extraction auditable."""
+def validate_possessions(events: pd.DataFrame, possessions: pd.DataFrame) -> dict:
+    """Audit the extraction. ``errors`` are hard failures; everything else is reported.
+
+    Checks: duplicate event ids, missing timestamps, missing locations on the
+    possession team's on-ball events, ids spanning period boundaries, empty
+    sequences (no on-ball action; excluded), single-event sequences, missing
+    start/end locations, and reconciliation of shots/goals/xG with match totals.
+    """
     ev = match_events(events)
+    errors: list[str] = []
+    dup = int(ev["event_id"].duplicated().sum())
+    if dup:
+        errors.append(f"{dup} duplicate event ids")
+    missing_ts = int(ev["time_seconds"].isna().sum())
+    if missing_ts:
+        errors.append(f"{missing_ts} events without a parseable timestamp")
     all_ids = set(ev["possession"].dropna().astype(int))
-    kept = set(possessions["possession"])
+    kept = set(possessions["possession"].astype(int))
+    play = ev[~ev["event_type"].isin(ADMIN_EVENT_TYPES)]
+    own = play[play["team"] == play["possession_team"]]
+    on_ball_types = {"Pass", "Carry", "Ball Receipt*", "Shot", "Dribble"}
+    no_loc = own[own["event_type"].isin(on_ball_types) & own["location_x"].isna()]
+    if possessions[["start_x", "start_y", "end_x", "end_y"]].isna().any().any():
+        errors.append("possessions with missing start/end location")
+    shots = ev[ev["event_type"] == "Shot"]
+    goals = int((shots["shot_outcome"] == "Goal").sum()) + int((ev["event_type"] == "Own Goal For").sum())
+    # own shots + shots by the non-possession team inside chains = all shots
+    reconcile = {
+        "shots": (int(possessions["n_shots"].sum() + possessions["n_opponent_shots"].sum()), len(shots)),
+        "goals": (int(possessions["has_goal"].sum() + possessions["opponent_goal"].sum()), goals),
+        "xg": (round(float(possessions["xg"].sum() + possessions["opponent_xg"].sum()), 4),
+               round(float(shots["shot_xg"].sum()), 4)),
+        "shots_outside_own_possessions": int(possessions["n_opponent_shots"].sum()),
+    }
+    if reconcile["shots"][0] != reconcile["shots"][1] or abs(reconcile["xg"][0] - reconcile["xg"][1]) > 1e-3:
+        errors.append(f"possession totals do not reconcile with the match: {reconcile}")
+    if reconcile["goals"][0] > reconcile["goals"][1]:
+        errors.append(f"more goal possessions than goals: {reconcile['goals']}")
     spans = ev.groupby("possession")["period"].nunique()
     own_chain_passes = possessions.groupby("team")["n_passes"].sum()
     all_passes = ev[ev["event_type"] == "Pass"].groupby("team").size()
     return {
+        "errors": errors,
         "possession_ids": len(all_ids),
+        "extracted": len(kept),
+        "excluded_empty_sequences": sorted(all_ids - kept),
+        "ids_spanning_periods": sorted(int(i) for i in spans[spans > 1].index),
+        "single_event_sequences": int((possessions["n_events"] == 1).sum()),
+        "on_ball_events_missing_location": int(len(no_loc)),
+        "missing_timestamps": missing_ts,
+        "duplicate_event_ids": dup,
+        "reconciliation": reconcile,
+        "same_team_consecutive": int((possessions["team"] == possessions["team"].shift()).sum()),
+        "opponent_event_share": round(float((ev["team"] != ev["possession_team"]).mean()), 3),
         # Passes by the team *without* possession (mostly one-touch recovery passes made
         # before control was established, which StatsBomb keeps in the opponent's chain).
         "passes_outside_own_possessions": (all_passes - own_chain_passes.reindex(all_passes.index, fill_value=0))
         .astype(int).to_dict(),
-        "extracted": len(kept),
-        "excluded_without_on_ball_action": sorted(all_ids - kept),
-        "ids_spanning_periods": int((spans > 1).sum()),
-        "same_team_consecutive": int((possessions["team"] == possessions["team"].shift()).sum()),
-        "opponent_event_share": round(float((ev["team"] != ev["possession_team"]).mean()), 3),
     }
+
+
+possession_report = validate_possessions  # backwards-compatible name used in Day 2 notebooks/tests

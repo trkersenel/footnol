@@ -44,14 +44,14 @@ from pathlib import Path
 import pandas as pd
 
 from footnol.analytics import basic_metrics as bm
-from footnol.analytics.possessions import extract_possessions
+from footnol.analytics.possessions import extract_possessions, validate_possessions
 from footnol.data.loader import StatsBombLoader, validate_events
 from footnol.paths import PROCESSED_DIR
 
 logger = logging.getLogger(__name__)
 
 # Bump when processing logic changes: every match is then rebuilt on the next run.
-PIPELINE_VERSION = "2.0"
+PIPELINE_VERSION = "2.2"  # 2.2: Day 2 outcomes, possession validation, opponent shots inside chains
 TABLES = ("events", "lineups", "team_match", "player_match", "possessions")
 SUMMARY_COLUMNS = [
     "match_id", "match_date", "home_team", "away_team", "home_score", "away_score",
@@ -146,6 +146,9 @@ def process_match(loader: StatsBombLoader, store: SeasonStore, match: dict, forc
     bm.reconcile_goals(team, {**match, "match_id": mid})  # raises on mismatch
     players = bm.player_match_summary(events)
     possessions = extract_possessions(events)
+    poss_check = validate_possessions(events, possessions)
+    if poss_check["errors"]:
+        raise ValueError(f"possession validation errors: {poss_check['errors']}")
 
     passes = bm.pass_events(events)
     summary = {
@@ -168,6 +171,7 @@ def process_match(loader: StatsBombLoader, store: SeasonStore, match: dict, forc
         "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source_sizes": _source_sizes(loader, mid),
         "validation_warnings": report.warnings,
+        "possession_validation": poss_check,
         "summary": summary,
     }
     _atomic_write_text(json.dumps(manifest, indent=1, default=str), store.manifest_path(mid))

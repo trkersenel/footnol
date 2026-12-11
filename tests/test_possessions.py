@@ -10,7 +10,8 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from footnol.analytics.possessions import POSSESSION_COLUMNS, extract_possessions, possession_report, zone
+from footnol.analytics.possessions import (
+    OUTCOMES, POSSESSION_COLUMNS, _end_reason, extract_possessions, validate_possessions, zone)
 from footnol.data.loader import normalize_events
 
 
@@ -26,7 +27,7 @@ def poss(events) -> pd.DataFrame:
 
 @pytest.mark.parametrize(("xy", "expected"), [
     ((10, 10), "defensive_third_left"), ((60, 40), "middle_third_centre"),
-    ((100, 70), "final_third_right"), ((80, 80 / 3), "final_third_centre"), ((float("nan"), 3), None)])
+    ((100, 70), "attacking_third_right"), ((80, 80 / 3), "attacking_third_centre"), ((float("nan"), 3), None)])
 def test_zone(xy, expected):
     assert zone(*xy) == expected
 
@@ -46,7 +47,7 @@ def test_spatial_and_sequence_features(poss):
     assert p1.n_forward_passes == 2 and p1.n_completed_forward_passes == 1
     assert p1.net_progression_x == pytest.approx(20.0)
     p3 = poss.loc[3]
-    assert p3.start_zone == "final_third_centre"
+    assert p3.start_zone == "attacking_third_centre"
     assert p3.max_x == 110.0                                 # pass end location counts
     assert p3.width_y == pytest.approx(10.0)                 # y from 30 to 40
     assert p3.n_players == 2 and p3.n_shots == 2
@@ -66,7 +67,7 @@ def test_admin_only_possession_is_excluded(events):
     no_play = events[~events["event_id"].isin(["e4", "e5"])]  # possession 1 keeps only Starting XI/Half Start
     p = extract_possessions(no_play)
     assert 1 not in set(p["possession"])
-    assert possession_report(no_play, p)["excluded_without_on_ball_action"] == [1]
+    assert validate_possessions(no_play, p)["excluded_empty_sequences"] == [1]
 
 
 def test_half_time_admin_events_do_not_stretch_a_possession(events):
@@ -75,11 +76,80 @@ def test_half_time_admin_events_do_not_stretch_a_possession(events):
     p = extract_possessions(ev).set_index("possession")
     assert p.loc[3, "period"] == 1
     assert p.loc[3, "duration_s"] == pytest.approx(62.0)
-    assert possession_report(ev, p.reset_index())["ids_spanning_periods"] == 1
+    assert validate_possessions(ev, p.reset_index())["ids_spanning_periods"] == [3]
 
 
 def test_report_reconciles_passes(events):
     p = extract_possessions(events)
-    rep = possession_report(events, p)
+    rep = validate_possessions(events, p)
+    assert rep["errors"] == []
     assert rep["passes_outside_own_possessions"] == {"Away FC": 0, "Home FC": 0}
     assert rep["extracted"] == 4
+    assert rep["reconciliation"]["shots"] == (3, 3) and rep["reconciliation"]["goals"] == (2, 2)
+
+
+def test_validation_flags_duplicates_and_missing_timestamps(events):
+    bad = events.copy()
+    bad.loc[bad["event_id"] == "e5", "event_id"] = "e4"
+    bad.loc[bad["event_id"] == "e6", "time_seconds"] = float("nan")
+    rep = validate_possessions(bad, extract_possessions(events))
+    assert any("duplicate" in e for e in rep["errors"])
+    assert any("timestamp" in e for e in rep["errors"])
+    assert rep["duplicate_event_ids"] == 1 and rep["missing_timestamps"] == 1
+
+
+def test_outcome_categories_cover_every_end_reason(events):
+    p = extract_possessions(events)
+    assert set(p["outcome"]) <= set(OUTCOMES)
+    assert p["outcome"].tolist() == ["turnover", "turnover", "goal", "goal"]
+
+
+@pytest.mark.parametrize(("args", "expected"), [
+    ((True, True, "A", "B", "Regular Play"), "goal"),
+    ((False, True, "A", "B", "Regular Play"), "shot"),
+    ((False, False, "A", None, None), "period_end"),
+    ((False, False, "A", "A", "From Throw In"), "out_of_play_retained"),
+    ((False, False, "A", "A", "From Free Kick"), "foul_won"),
+    ((False, False, "A", "B", "From Goal Kick"), "out_of_play"),
+    ((False, False, "A", "B", "From Free Kick"), "foul_or_offside_conceded"),
+    ((False, False, "A", "B", "From Counter"), "turnover"),
+    ((False, False, "A", "B", "Other"), "other"),
+])
+def test_end_reason_rules(args, expected):
+    assert _end_reason(*args) == expected
+
+
+@pytest.mark.integration
+def test_real_arsenal_match_if_cached():
+    from footnol.analytics.basic_metrics import team_match_summary
+    from footnol.data.loader import StatsBombLoader
+
+    loader = StatsBombLoader(allow_download=False)
+    if not loader.is_cached("events/3754171.json"):
+        pytest.skip("real StatsBomb match not cached")
+    events = loader.events(3754171)
+    p = extract_possessions(events)
+    rep = validate_possessions(events, p)
+    assert rep["errors"] == [] and rep["excluded_empty_sequences"] == [1]
+    totals = p.groupby("team")[["n_shots", "xg"]].sum()
+    ts = team_match_summary(events)
+    assert (totals["n_shots"] == ts["shots"]).all()
+    assert int(p.loc[p["team"] == "Arsenal", "has_goal"].sum()) == 3                # Arsenal 3-0
+    # passes inside own possessions + passes made outside them = all passes
+    outside = rep["passes_outside_own_possessions"]
+    assert all(p[p["team"] == t]["n_passes"].sum() + outside[t] == ts.loc[t, "passes"] for t in ts.index)
+
+
+def test_shot_by_team_without_possession_is_recorded_on_the_chain(events):
+    ev = events.copy()
+    # Away shoots inside Home's possession 3 (a quick transition before a new chain opens)
+    row = ev[ev["event_id"] == "e10"].copy()
+    row["event_id"], row["index"], row["team"], row["team_id"] = "x1", 10.5, "Away FC", 2
+    row["shot_xg"], row["shot_outcome"] = 0.2, "Goal"
+    ev = pd.concat([ev, row]).sort_values("index").reset_index(drop=True)
+    p = extract_possessions(ev).set_index("possession")
+    assert p.loc[3, "n_shots"] == 2                                    # Home's own shots unchanged
+    assert p.loc[3, "n_opponent_shots"] == 1 and p.loc[3, "opponent_goal"]
+    assert p.loc[3, "opponent_xg"] == pytest.approx(0.2)
+    rep = validate_possessions(ev, p.reset_index())
+    assert rep["errors"] == [] and rep["reconciliation"]["shots"] == (4, 4)
