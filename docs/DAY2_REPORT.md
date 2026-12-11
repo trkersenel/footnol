@@ -82,7 +82,7 @@ players have ≥ 900 minutes): Giroud 16 goals, 0.55 goals/90, 0.45 xG/90; Sánc
   half-time, 150 backwards timestamps, and **91 shots (15 goals, 9.1 xG) by the team without possession**
   inside the opponent's chain. These are kept and attached as `n_opponent_shots`, so shots and xG reconcile
   exactly in every match.
-* Six outcome classes (goal, shot, turnover, out_of_play, end_of_period, other) with a finer `end_reason`,
+* Six outcome classes (goal, shot_no_goal [`shot` before v2.5], turnover, out_of_play, end_of_period, other) with a finer `end_reason`,
   all non-goal/shot classes inferred from the next chain and documented as such.
 * Arsenal (n = 3,555): 93.6 possessions per match; 45.8% start in the defensive third; 52.2% of those reach
   the attacking third (league 47.9%); median 4 passes and 13.6 s; 14.7% end with a shot (league 12.5%);
@@ -154,3 +154,13 @@ Five open points were raised after the report. Status, with evidence:
 | 3 | Own-goal reconciliation (1,025 / 1,026) | **Resolved.** Match 3754208, 6:57: Liverpool win the ball inside City's free-kick chain, StatsBomb opens no new possession, Mangala's clearance goes in. `Own Goal For` by the team without possession now sets `opponent_goal` (pipeline v2.4, league reprocessed: 380/380, 0 errors). Goals reconcile **1,026 / 1,026**. Test added; it fails on the old code. |
 | 4 | 91 shots in the opponent's chain | **Investigated, not re-segmented.** New `opponent_chain_shots` + `scripts/transition_shots.py`. Median 4.0 s from loss to shot, regain at median x 84.7, 15 goals (16.5%). 58 such quick high-regain shots sit inside chains vs 83 recorded as separate possessions (~41% hidden from own-team possession columns). A transition segment (regain -> shot) is justified as a Day 3+ option; details in POSSESSION_METHODOLOGY section 7. |
 | 5 | Tactical meaning / team shape | **Open by design (Day 3).** No clustering yet. Event data describes the ball path only; team shape needs tracking data, and the Metrica sample is an unrelated anonymised match that must not be merged with StatsBomb. Any Day 3 cluster must be read as a ball-path pattern. |
+
+### 11.1 Second follow-up (2026-12-11): validation and robustness
+
+| Change | Evidence |
+|---|---|
+| Goal check is an **equality**, on counts: new `n_goals`, `n_opponent_goals` columns; `validate_possessions` errors when `n_goals + n_opponent_goals` != goal events (it used to flag only "more"). | League reprocessed with pipeline **v2.5**: 380/380, 0 errors, 1,026 = 1,026 in every match. Tests: a lost goal (-1) and a double-counted goal (+1) both fail validation; two goals in one chain count 2. |
+| `extract_possessions` and `validate_possessions` refuse events from more than one match or with missing `match_id` (`ValueError`). | Tests with a two-match frame and a missing id. |
+| Possession outcome `shot` renamed **`shot_no_goal`**: goal has priority, so the old label read like a shot rate but excluded scoring possessions. | League: 7,956 `shot_no_goal` + 1,010 `goal`; Arsenal possessions with a shot (`has_shot`) remain 14.7%. |
+| `transition_shots.py` streams one match at a time and reads only the columns `opponent_chain_shots` needs (`OPPONENT_CHAIN_SHOT_EVENT_COLUMNS`); the function walks only chains that contain such a shot. | Peak memory **2,114 MB -> 219 MB**, run time 37 s -> 6 s; output CSV identical (91 rows). Test: per-match result = whole-frame result = result on the listed columns only. |
+| Tests: **115 passed** (7 new); every new test fails on the previous code. Ruff clean; all scripts rerun with exit 0. | |

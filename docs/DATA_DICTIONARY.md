@@ -161,7 +161,7 @@ dtypes above, including nullable integers and NaN vs 0).
 | `lineups` | one per player on the team sheet | section 3 |
 | `team_match` | 2 per match | `team_match_summary`: passes, completed, completion %, shots, on target, shot goals, own goals for, goals, xG, npxG, two possession estimates |
 | `player_match` | one per player who appeared | `player_match_summary`: minutes (events), passes, completed, shots, on target, goals, assists, key passes, chances created, xG, main position |
-| `possessions` | one per playable possession | 45 columns, defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
+| `possessions` | one per playable possession | 47 columns, defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
 | `manifests/<match_id>.json` | one per match | pipeline version, raw file sizes, validation warnings, possession validation, summary |
 | `match_summary.csv` | one per match | match_id, match_date, home/away team, home/away score (official), n_events, n_passes, n_completed_passes, n_shots, total_xg (both teams), n_possessions, clock_anomalies, validation_warnings, status (`processed`, `skipped_up_to_date`, `failed`), error |
 
@@ -185,7 +185,7 @@ missing-value counts). One row per possession; column groups:
 | numerical | start_x, start_y, n_passes, n_completed_passes, `pass_completion_ratio`, `forward_pass_ratio`, duration_s, net_progression_x, width_y, n_players, n_carries, n_dribbles | yes |
 | categorical | start_zone, `start_third`, play_pattern, start_event_type, from_restart, is_counter | describe / stratify |
 | outcome-adjacent | end_x, end_y, end_zone, max_x, `furthest_third` | excluded by default (encode the outcome) |
-| labels | outcome, end_reason, has_shot, has_goal, n_shots, xg, reached_attacking_third | never |
+| labels | outcome, end_reason, has_shot, n_goals, has_goal, n_shots, xg, reached_attacking_third | never |
 
 `pass_completion_ratio` = completed / attempts and `forward_pass_ratio` = forward / attempts are **NaN when
 there are no passes**. `clustering_matrix` applies log1p to counts and duration, z-scores every column, sets

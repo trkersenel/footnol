@@ -81,14 +81,15 @@ left). Zone names combine both, e.g. `attacking_third_centre`. Boundaries belong
 | `n_forward_passes`, `n_completed_forward_passes` | passes with `pass_end_x > location_x` (any gain towards goal; passes without an end location are not forward) |
 | `n_carries, n_dribbles, n_shots, n_players` | own carries, dribbles, shots; distinct own players |
 | `xg` | sum of StatsBomb xG of own shots |
-| `has_shot, has_goal` | own shot / own goal (shot outcome Goal or `Own Goal For` for the possession team) |
-| `n_opponent_shots, opponent_xg, opponent_goal` | shots by the team without possession inside this chain (assumption 3) |
+| `n_goals`, `has_goal` | number of own goals (shot outcome Goal + `Own Goal For` for the possession team); `has_goal = n_goals > 0` |
+| `has_shot` | at least one own shot (`n_shots > 0`) |
+| `n_opponent_shots, opponent_xg, n_opponent_goals, opponent_goal` | shots, xG and goals (shot goals + `Own Goal For`) of the team without possession inside this chain (assumption 3); `opponent_goal = n_opponent_goals > 0` |
 | `reached_attacking_third` | `max_x ≥ 80` |
 | `is_counter` | `play_pattern == "From Counter"` (StatsBomb's own definition) |
 | `from_restart` | play pattern From Corner / Free Kick / Throw In / Goal Kick / Kick Off ("From Keeper" is open play) |
 | `next_possession_team, next_play_pattern` | the next chain in the same period (None at the end of a period) |
-| `end_reason` | goal > shot > inferred from the next chain: `period_end`, `out_of_play_retained`, `foul_won`, `retained_other` (same team next), `out_of_play`, `foul_or_offside_conceded`, `turnover`, `other` (opponent next) |
-| `outcome` | **goal, shot, turnover, out_of_play, end_of_period, other**, derived from `end_reason` |
+| `end_reason` | goal > shot_no_goal > inferred from the next chain: `period_end`, `out_of_play_retained`, `foul_won`, `retained_other` (same team next), `out_of_play`, `foul_or_offside_conceded`, `turnover`, `other` (opponent next) |
+| `outcome` | **goal, shot_no_goal, turnover, out_of_play, end_of_period, other**, derived from `end_reason`. `shot_no_goal` (named `shot` before v2.5) means the team shot *and did not score*; it is not a shot rate (use `has_shot`) |
 
 Outcomes are not forced into a binary label. `other` collects fouls, offsides, same-team restarts that
 are not throw-ins/goal kicks/corners, and unusual patterns. Every label except goal and shot is
@@ -100,13 +101,17 @@ are not throw-ins/goal kicks/corners, and unusual patterns. Every label except g
 * Ratios are **NaN** when undefined (no passes: 148 Arsenal / 2,664 league possessions), never 0.
 * Possessions without an own on-ball event are excluded and listed, not filled.
 * `validate_possessions` fails the match (no manifest written) on: duplicate event ids, missing
-  timestamps, missing start/end locations, or shots/xG that do not reconcile with the match totals.
+  timestamps, missing start/end locations, shots/xG that do not reconcile with the match totals, or
+  goal counts (`n_goals + n_opponent_goals`) that are not **equal** to the match's goal events (since v2.5;
+  before it only flagged *more* goals than events). It also refuses events from more than one match, as
+  does `extract_possessions` (possession ids restart in every match).
 
 ## 7. Validation results
 
-* **380/380 matches, 0 validation errors** (pipeline v2.4).
+* **380/380 matches, 0 validation errors** (pipeline v2.5, strict goal equality).
 * Own shots + `n_opponent_shots` = all shots, and the same for xG, **in every match**.
-* Goals: goal possessions (1,010) + `opponent_goal` chains (16) = **1,026 of 1,026** league goals.
+* Goals: `n_goals` (1,010) + `n_opponent_goals` (16) = **1,026 of 1,026** league goals, equal in every match;
+  no chain holds more than one goal.
   Until v2.4 one goal was unmatched (1,025): match 3754208, 6:57, possession 11. The chain opens with a
   Manchester City free kick; Coutinho wins a duel and Liverpool make two passes, but StatsBomb opens no
   new possession, and Mangala's clearance goes into his own goal. `Own Goal For` (Liverpool) therefore sits
