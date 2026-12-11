@@ -58,7 +58,7 @@ BALL LOST 257, CHALLENGE 233, SET PIECE 77, BALL OUT 51, SHOT 24, FAULT RECEIVED
 
 ## 4. First tracking output
 
-![Tracking heatmap](../data/processed/visualizations/tracking_heatmap_metrica_game1_home_7.png)
+![Tracking heatmap](images/tracking_heatmap_metrica_game1_home_7.png)
 
 `data/processed/visualizations/tracking_heatmap_metrica_game1_home_7.png` (generated, not committed).
 The player was chosen by a documented rule: among Home outfield players tracked for every frame,
