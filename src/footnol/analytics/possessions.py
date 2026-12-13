@@ -39,6 +39,7 @@ import numpy as np
 import pandas as pd
 
 from footnol.analytics.basic_metrics import match_events, period_clock
+from footnol.analytics.open_play import classify_origin, origin_pattern_conflict, restart_action
 
 ADMIN_EVENT_TYPES = frozenset({
     "Starting XI", "Half Start", "Half End", "Substitution", "Tactical Shift",
@@ -55,7 +56,8 @@ THIRDS = ("defensive_third", "middle_third", "attacking_third")
 CHANNELS = ("left", "centre", "right")
 
 POSSESSION_COLUMNS = [
-    "match_id", "possession", "team", "period", "play_pattern", "start_event_type",
+    "match_id", "possession", "team", "period", "play_pattern", "start_event_type", "start_restart_type",
+    "n_restart_actions", "origin", "origin_pattern_conflict",
     "start_time", "end_time", "start_clock_s", "end_clock_s", "duration_s",
     "start_x", "start_y", "end_x", "end_y", "start_zone", "end_zone",
     "max_x", "min_y", "max_y", "width_y", "net_progression_x",
@@ -264,6 +266,12 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["period"] = chain_period.loc[keep].astype(int)
     out["play_pattern"] = g_chain["play_pattern"].first()
     out["start_event_type"] = first["event_type"]
+    # Origin: restart type of the first own on-ball event (StatsBomb pass/shot type), see open_play.py
+    out["start_restart_type"] = restart_action(first["event_type"], first["pass_type"], first["shot_type"]).reindex(keep)
+    own_restart = restart_action(own["event_type"], own["pass_type"], own["shot_type"])
+    out["n_restart_actions"] = own_restart.notna().groupby(own["possession"]).sum().reindex(keep, fill_value=0).astype(int)
+    out["origin"] = classify_origin(out["start_restart_type"], out["play_pattern"], out["start_event_type"])
+    out["origin_pattern_conflict"] = origin_pattern_conflict(out["origin"], out["play_pattern"])
     out["start_time"], out["end_time"] = first["timestamp"], last["timestamp"]
     out["start_clock_s"] = g_chain["clock"].first().astype(float)
     out["end_clock_s"] = g_chain["clock"].last().astype(float)
