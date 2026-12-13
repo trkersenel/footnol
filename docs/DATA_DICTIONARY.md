@@ -161,7 +161,7 @@ dtypes above, including nullable integers and NaN vs 0).
 | `lineups` | one per player on the team sheet | section 3 |
 | `team_match` | 2 per match | `team_match_summary`: passes, completed, completion %, shots, on target, shot goals, own goals for, goals, xG, npxG, two possession estimates |
 | `player_match` | one per player who appeared | `player_match_summary`: minutes (events), passes, completed, shots, on target, goals, assists, key passes, chances created, xG, main position |
-| `possessions` | one per playable possession | 53 columns (v2.6), defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
+| `possessions` | one per playable possession | 57 columns (v2.7), defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
 | `manifests/<match_id>.json` | one per match | pipeline version, raw file sizes, validation warnings, possession validation, summary |
 | `match_summary.csv` | one per match | match_id, match_date, home/away team, home/away score (official), n_events, n_passes, n_completed_passes, n_shots, total_xg (both teams), n_possessions, clock_anomalies, validation_warnings, status (`processed`, `skipped_up_to_date`, `failed`), error |
 
@@ -221,3 +221,19 @@ figures and docs (C1 = largest cluster on training matches).
 | `k{K}_match_dispersion.csv`, `k{K}_team_concentration.csv`, `k{K}_team_shares.csv` | spread over matches and teams |
 | `k{K}_arsenal_vs_league.csv` | shares with 95% match-bootstrap intervals |
 | `k{K}_play_pattern.csv`, `k{K}_representatives.csv` | start types per cluster; ids of the 3 possessions closest to each centre |
+
+## 13. Open-play experiment outputs (`scripts/run_open_play_discovery.py`, Day 4)
+
+Written to `data/processed/open_play/` (git-ignored).
+
+| File | Content |
+|---|---|
+| `classification_summary.csv`, `counts_by_team.csv`, `counts_by_match.csv`, `restart_continuation.csv` | open-play / restart classification counts |
+| `match_split.csv`, `split_team_representation.csv` | the 380 matches with their split; matches per team and split |
+| `open_play_spearman_train.csv`, `leakage_probe_validation.csv` | feature audit (training) and outcome information (validation AUC; column `test_auc` = scored set) |
+| `baseline_A_validation.csv`, `candidates_validation.csv` | selection statistics per candidate and k (validation only) |
+| `frozen_model.json` | selected configuration, split ids, SHA-256 hashes (written before the test stage) |
+| `final_test_results.json` | test evaluation tied to the configuration hash, comparator, projection bimodality |
+| `selection_summary.json` | retention, split counts, Day 3 reproduction, validation drivers |
+| `validation_*`, `test_*` | profiles, standardized inputs, play patterns, start events, team concentration, match dispersion |
+| `arsenal_*`, `per_team_match_share_spread.csv` | case study: shares vs league, by game state, home/away, opponent half |

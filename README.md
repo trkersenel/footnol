@@ -16,7 +16,28 @@ discovery is the goal.
 AI Tactical Assistant (evidence-based answers built on the modules above; no LLM until there is real
 analysis for it to explain).
 
-## Current stage: Day 3 (first pattern-discovery experiment)
+## Current stage: Day 4 (open play and a corrected evaluation protocol)
+
+**Day 4** ([docs/DAY4_REPORT.md](docs/DAY4_REPORT.md), [methodology](docs/OPEN_PLAY_METHODOLOGY.md)):
+
+* **Open-play classification** from StatsBomb's own restart types (corner, free kick, throw-in, goal
+  kick, kick-off, penalty): 31,804 open-play, 39,427 restart-origin and 272 drop-ball possessions; every
+  restart is the first event of its possession; 4 play-pattern conflicts flagged.
+* **Corrected protocol:** match-level train / validation / test (228 / 76 / 76, date-stratified,
+  team-balanced), selection rules committed before the run, validation-only model selection, and a
+  test set locked until the configuration was frozen (hash-checked).
+* **Result:** in open play only a two-way split is stable (test: seed ARI ≥ 0.98, bootstrap ≥ 0.93):
+  longer, less vertical possessions vs short, vertical ones from deeper. It is a cut through one
+  continuous distribution (unimodal, bimodality 0.33 vs 0.34 null), not two types. Day 3's five clusters
+  depended on restarts. **No open-play tactical pattern is claimed.** Arsenal: 58.1% vs 54.6% in the
+  longer, less vertical half, in every game state.
+
+<p>
+<img src="docs/images/open_play_model_selection.png" width="48%" alt="Day 4 model selection on validation matches">
+<img src="docs/images/open_play_football_metrics.png" width="48%" alt="Open-play clusters in football terms">
+</p>
+
+## Day 3 (first pattern-discovery experiment)
 
 **Day 3** ([docs/DAY3_REPORT.md](docs/DAY3_REPORT.md), [methodology](docs/CLUSTERING_METHODOLOGY.md),
 [interpretation](docs/CLUSTER_INTERPRETATION.md)):
@@ -54,7 +75,7 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-151 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
+184 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
@@ -128,6 +149,13 @@ Day 3 (pattern discovery; needs the 380-match league at pipeline v2.6):
 
 ```bash
 python scripts/run_pattern_discovery.py --k 5 --alt-k 3
+```
+
+Day 4 (open play; pipeline v2.7; the test stage runs only after the select stage froze the model):
+
+```bash
+python scripts/run_open_play_discovery.py --stage select
+python scripts/run_open_play_discovery.py --stage test
 ```
 
 About 2 minutes and 1.3 GB peak memory; tables in `data/processed/clustering/`, figures `clusters_*.png`.

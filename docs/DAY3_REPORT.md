@@ -1,5 +1,11 @@
 # Day 3 report: tactical pattern discovery (first experiment)
 
+> **Correction (Day 4, 2026-12-13).** The "held-out matches" in this report (114 matches) were used to
+> compare values of k (held-out Davies-Bouldin, replication ARI; §7) and therefore to select the model.
+> They are **validation data, not an untouched test set**, and the numbers measured on them are not
+> final test results. Day 4 introduced a train / validation / test split with a locked test set and
+> re-evaluated the Day 3 configuration on it (DAY4_REPORT §5-9).
+
 Date: 2026-12-11 · Code at `39549fe` (pipeline) + this documentation commit · All numbers measured by
 `scripts/run_pattern_discovery.py` (seed 2016, possession pipeline v2.6). Details:
 [CLUSTERING_METHODOLOGY.md](CLUSTERING_METHODOLOGY.md), [CLUSTER_INTERPRETATION.md](CLUSTER_INTERPRETATION.md).

@@ -88,6 +88,9 @@ left). Zone names combine both, e.g. `attacking_third_centre`. Boundaries belong
 | `n_final_third_entries` | steps of that path from x < 80 to x ≥ 80 (outcome-adjacent: not a clustering input); v2.6 |
 | `central_share` | share of own on-ball events with 26.7 ≤ y ≤ 53.3; v2.6 |
 | `mean_pass_length`, `n_long_passes` | mean StatsBomb `pass.length` of own attempts (yd; NaN without passes) and attempts ≥ 35 yd (= 32 m); v2.6 |
+| `start_restart_type` | restart type of the first own on-ball event (StatsBomb `pass.type` / `shot.type`), else empty; v2.7 |
+| `n_restart_actions` | own restart actions in the chain (in 2015/16 always the first event, so 0 or 1); v2.7 |
+| `origin`, `origin_pattern_conflict` | open_play / corner / free_kick / throw_in / goal_kick / kick_off / penalty / drop_ball / restart_unconfirmed / other, and whether `play_pattern` disagrees (`docs/OPEN_PLAY_METHODOLOGY.md`); v2.7 |
 | `reached_attacking_third` | `max_x ≥ 80` |
 | `is_counter` | `play_pattern == "From Counter"` (StatsBomb's own definition) |
 | `from_restart` | play pattern From Corner / Free Kick / Throw In / Goal Kick / Kick Off ("From Keeper" is open play) |

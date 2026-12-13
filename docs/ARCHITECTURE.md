@@ -47,6 +47,8 @@ Entry points: `scripts/statsbomb_coverage.py`, `scripts/day1_analysis.py`,
 | Analytics | `analytics/possession_analysis.py` | descriptive answers (definition, n, result, limitations) | claim causes |
 | Analytics | `analytics/features.py` | possession feature table, leakage guard, scaling, redundancy | run machine learning |
 | Analytics | `analytics/clustering.py` | Day 3: scope, style features, match split, sklearn Pipeline (log1p -> scaler -> K-Means), evaluation, Ward/DBSCAN probes, leakage probe | read files or plot |
+| Analytics | `analytics/open_play.py` | Day 4: restart actions from StatsBomb pass/shot types, possession origin, mutually exclusive analysis groups, counts | cluster or split |
+| Analytics | `analytics/protocol.py` | Day 4: match-level train/validation/test split, validation-only candidate evaluation, pre-registered selection rule, freeze / test lock | read files or plot |
 | Analytics | `analytics/cluster_interpretation.py` | cluster profiles, representatives, match/team dispersion, team vs league with match-bootstrap intervals | fit models |
 | Orchestration | `pipeline/season.py` | one match at a time -> per-match Parquet + manifest; idempotent, resumable | implement metrics (it calls analytics) |
 | Presentation | `visualization/pitch.py` | coordinate transforms, orientation checks, figures | compute metrics beyond what a plot needs |
@@ -99,6 +101,22 @@ flowchart LR
     TE --> EV
     TE --> IN[profiles, representatives,<br/>team vs league]
     IN --> FIG[clusters_*.png]
+```
+
+### Day 4 data flow
+
+```mermaid
+flowchart LR
+    PQ[(possession Parquet v2.7<br/>origin columns)] --> OP[open_play.add_context<br/>analysis groups]
+    OP --> SC[open play, in scope]
+    SC --> SP{three-way split<br/>228 / 76 / 76 matches}
+    SP -->|train| FIT[fit log1p, scaler, model]
+    SP -->|validation| SEL[candidates B-D, gates,<br/>select + freeze]
+    FIT --> SEL
+    SEL --> FR[(frozen_model.json<br/>SHA-256)]
+    FR --> TEST[test stage: once]
+    SP -->|test, locked| TEST
+    TEST --> ARS[Arsenal case study]
 ```
 
 **Storage decision (Day 2).** Per-match Parquet files, no database (brief), chosen over CSV after a
