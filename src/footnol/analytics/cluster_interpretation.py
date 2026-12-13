@@ -159,3 +159,50 @@ def team_vs_league(df: pd.DataFrame, labels, team: str, n_boot: int = 1000, seed
                          "difference": t[0].to_numpy() - r[0].to_numpy(),
                          "intervals_overlap": (t[1] <= r[2]) & (r[1] <= t[2])},
                         index=pd.Index(range(k), name="cluster")).assign(team_matches=t[3], league_matches=r[3])
+
+
+def add_match_context(possessions: pd.DataFrame, matches: pd.DataFrame) -> pd.DataFrame:
+    """Home/away, opponent and score state *before* each possession, for the possession team.
+
+    Score state comes from the possession tables themselves: possessions are ordered by
+    (match, period, start clock, possession id) and each one adds ``n_goals`` to its team and
+    ``n_opponent_goals`` to the other team (pipeline >= 2.5, reconciled with the official score)."""
+    need = {"match_id", "home_team", "away_team"}
+    if need - set(matches.columns):
+        raise KeyError(f"matches need {sorted(need)}")
+    p = possessions.merge(matches[["match_id", "home_team", "away_team"]], on="match_id", how="left")
+    if p["home_team"].isna().any():
+        raise ValueError("possessions from matches missing in the match table")
+    p = p.sort_values(["match_id", "period", "start_clock_s", "possession"], kind="stable")
+    home = p["team"] == p["home_team"]
+    p["is_home"] = home
+    p["opponent"] = np.where(home, p["away_team"], p["home_team"])
+    home_goals = np.where(home, p["n_goals"], p["n_opponent_goals"])
+    away_goals = np.where(home, p["n_opponent_goals"], p["n_goals"])
+    g = p.assign(_h=home_goals, _a=away_goals).groupby("match_id")
+    before_h = g["_h"].cumsum() - home_goals
+    before_a = g["_a"].cumsum() - away_goals
+    diff = np.where(home, before_h - before_a, before_a - before_h)
+    p["score_diff_before"] = diff.astype(int)
+    p["game_state"] = np.select([diff > 0, diff < 0], ["leading", "trailing"], "level")
+    return p.drop(columns=["home_team", "away_team"]).sort_index()
+
+
+def cramers_v(a, b) -> float:
+    """Association between two categorical variables (0 = none, 1 = one determines the other)."""
+    t = pd.crosstab(np.asarray(a), np.asarray(b)).to_numpy().astype(float)
+    n = t.sum()
+    if n == 0 or min(t.shape) < 2:
+        return 0.0
+    expected = t.sum(axis=1, keepdims=True) * t.sum(axis=0, keepdims=True) / n
+    chi2 = ((t - expected) ** 2 / expected).sum()
+    return float(np.sqrt(chi2 / (n * (min(t.shape) - 1))))
+
+
+def shares_within(df: pd.DataFrame, labels, team: str, by: str) -> pd.DataFrame:
+    """Cluster shares of ``team`` and of all other teams within each level of ``by`` (e.g. game state)."""
+    labels = _check(df, labels)
+    d = df.assign(cluster=labels, side=np.where(df["team"] == team, team, "others"))
+    t = d.groupby([by, "side", "cluster"]).size().unstack("cluster", fill_value=0)
+    n = t.sum(axis=1)
+    return t.div(n, axis=0).assign(possessions=n)

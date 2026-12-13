@@ -286,3 +286,34 @@ def test_cluster_figures_render(data):
             vc.plot_team_vs_league(ci.team_vs_league(df, df["true_style"].to_numpy(), "Arsenal", n_boot=20), "Arsenal")]
     assert all(len(f.axes) > 0 for f in figs)
     plt.close("all")
+
+
+def test_match_context_score_state_hand_checked():
+    """Home scores in possession 2, away scores in possession 4 (an own goal credited as opponent goal
+    in away's chain 3 would count the same way)."""
+    p = pd.DataFrame({"match_id": [1] * 5, "possession": [1, 2, 3, 4, 5], "period": [1] * 5,
+                      "start_clock_s": [0.0, 10, 20, 30, 40], "team": ["H", "H", "A", "A", "H"],
+                      "n_goals": [0, 1, 0, 1, 0], "n_opponent_goals": [0, 0, 0, 0, 0]})
+    m = pd.DataFrame({"match_id": [1], "home_team": ["H"], "away_team": ["A"]})
+    c = ci.add_match_context(p, m)
+    assert c["score_diff_before"].tolist() == [0, 0, -1, -1, 0]
+    assert c["game_state"].tolist() == ["level", "level", "trailing", "trailing", "level"]
+    assert c["is_home"].tolist() == [True, True, False, False, True]
+    assert c["opponent"].tolist() == ["A", "A", "H", "H", "A"]
+    with pytest.raises(ValueError, match="missing in the match table"):
+        ci.add_match_context(p.assign(match_id=2), m)
+
+
+def test_cramers_v_bounds():
+    assert ci.cramers_v([0, 0, 1, 1], ["a", "a", "b", "b"]) == pytest.approx(1.0)
+    assert ci.cramers_v([0, 1, 0, 1], ["a", "a", "b", "b"]) == pytest.approx(0.0)
+    assert ci.cramers_v([0, 0], ["a", "a"]) == 0.0
+
+
+def test_day4_configuration_is_leak_free():
+    from footnol.analytics import protocol as P
+    for name, feats in P.DAY4_FEATURE_SETS.items():
+        cl.check_feature_inputs(feats)
+        assert "start_x" not in feats or name == "A_style"
+    assert P.DAY4_FEATURE_SETS["A_style"] == cl.FEATURE_SETS["A_style"]       # Day 3 baseline unchanged
+    assert {c[2] for c in P.DAY4_CANDIDATES} <= set(P.DAY4_FEATURE_SETS)

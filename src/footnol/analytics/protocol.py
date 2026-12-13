@@ -272,3 +272,21 @@ def apply_frozen(frozen_config: dict, train: pd.DataFrame, features: list[str]) 
     return make_model(c["method"], features, int(c["k"]), int(c["seed"])).fit(design_matrix(train, features))
 
 
+
+
+# --- Day 4 experiment configuration (fixed and committed before the experiment was run) ---------------
+
+DAY4_FEATURE_SETS = {
+    # Day 3 primary set (baseline A, and experiments B / D on open play)
+    "A_style": ["start_x", "n_passes", "tempo", "forward_pass_ratio", "mean_pass_length", "central_share",
+                "carry_share"],
+    # reduced: without the length variable (n_passes, rho 0.74-0.97 with 7 others in open-play training
+    # matches) and without start location, to test whether groups exist beyond length and location
+    "R_shape": ["tempo", "forward_pass_ratio", "mean_pass_length", "central_share", "carry_share"],
+}
+DAY4_CANDIDATES = (                 # (experiment, method, feature set)
+    ("B_open_play_kmeans", "kmeans", "A_style"),
+    ("C_open_play_kmeans_reduced", "kmeans", "R_shape"),
+    ("D_open_play_gmm", "gmm", "A_style"),
+)
+DAY4_K_RANGE = tuple(range(2, 9))
