@@ -7,6 +7,8 @@ alone). One measure per axis; no dual axes. Sample sizes in every subtitle.
 
 from __future__ import annotations
 
+import textwrap
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -26,6 +28,11 @@ from footnol.visualization.possessions import LEAGUE_GREY, _finish, _style_axes
 # Validated categorical order (dataviz reference palette, light mode), assigned in fixed order.
 CLUSTER_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 DIVERGING = LinearSegmentedColormap.from_list("blue_grey_orange", ["#1757ac", "#84b9f3", "#e8e8e8", "#f9a774", "#c2521b"])
+
+
+def _wrap(fig: plt.Figure, text: str) -> str:
+    """Wrap a subtitle to the figure width (about 15 characters per inch at subtitle size)."""
+    return textwrap.fill(text, width=int(fig.get_figwidth() * 15))
 
 
 def cluster_name(c: int) -> str:
@@ -89,7 +96,7 @@ def plot_correlation(rho: pd.DataFrame, selected: list[str], n: int) -> plt.Figu
                    "|rho| >= 0.7 treated as redundant: one variable per block kept")
 
 
-def plot_profile_heatmap(diffs: pd.DataFrame, shares: pd.Series, n_test: int) -> plt.Figure:
+def plot_profile_heatmap(diffs: pd.DataFrame, shares: pd.Series, n_test: int, split_label: str = "Held-out") -> plt.Figure:
     k, f = diffs.shape
     fig = plt.figure(figsize=(11, 2.2 + 0.62 * k), facecolor=SURFACE)
     ax = fig.add_axes([0.16, 0.2, 0.7, 0.6])
@@ -109,12 +116,12 @@ def plot_profile_heatmap(diffs: pd.DataFrame, shares: pd.Series, n_test: int) ->
     cb.set_label("cluster mean, SD units", fontsize=8, color=TEXT_SECONDARY)
     cb.ax.tick_params(labelsize=8, colors=TEXT_SECONDARY)
     return _finish(fig, "What separates the clusters: model inputs, in standard deviations",
-                   f"Held-out matches, {n_test:,} possessions · 0 = training mean after log1p + scaling · "
-                   "orange = above, blue = below",
+                   _wrap(fig, f"{split_label} matches, {n_test:,} possessions · 0 = training mean after log1p + "
+                         "scaling · orange = above, blue = below"),
                    "Inputs only; outcomes (shots, goals) are not in this chart", logo=False)
 
 
-def plot_football_metrics(profile: pd.DataFrame, league: dict, n_test: int) -> plt.Figure:
+def plot_football_metrics(profile: pd.DataFrame, league: dict, n_test: int, split_label: str = "held-out") -> plt.Figure:
     """Small multiples: one football metric per panel, one labelled bar per cluster."""
     metrics = [("share", "Share of possessions", "{:.0%}"), ("median_n_passes", "Median pass attempts", "{:.0f}"),
                ("start_x", "Mean start x (0 = own goal)", "{:.0f}"), ("end_x", "Mean end x", "{:.0f}"),
@@ -135,8 +142,8 @@ def plot_football_metrics(profile: pd.DataFrame, league: dict, n_test: int) -> p
             ax.text(k - 0.5, league[col], "all", ha="right", va="bottom", fontsize=7.5, color=TEXT_SECONDARY)
         ax.set_title(title, fontsize=9.5, loc="left", color=TEXT_PRIMARY)
         ax.set_ylim(0, max(vals.max() * 1.18, 1e-9))
-    return _finish(fig, "Clusters in football terms (held-out matches)",
-                   f"{n_test:,} possessions from held-out matches, labelled by the model fitted on training matches",
+    return _finish(fig, f"Clusters in football terms ({split_label} matches)",
+                   f"{n_test:,} possessions from {split_label} matches, labelled by the model fitted on training matches",
                    "Shot rate and end x are interpretation only, never model inputs · dashed = all clusters")
 
 
@@ -161,11 +168,12 @@ def plot_location_density(df: pd.DataFrame, labels, n_label: str) -> plt.Figure:
                 ax.text(-0.04, 0.5, row, transform=ax.transAxes, rotation=90, ha="right", va="center",
                         fontsize=10, color=TEXT_PRIMARY)
     return _finish(fig, "Where possessions start and end, by cluster",
-                   f"{n_label} · darker = larger share of that cluster (12 x 8 bins, capped at 12%) · "
-                   "attacking left to right · dashed = final third", "End location is interpretation only")
+                   _wrap(fig, f"{n_label} · darker = larger share of that cluster (12 x 8 bins, capped at 12%) · "
+                         "attacking left to right · dashed = final third"), "End location is interpretation only")
 
 
-def plot_representative_paths(paths: dict[int, list[pd.DataFrame]], captions: dict[int, list[str]]) -> plt.Figure:
+def plot_representative_paths(paths: dict[int, list[pd.DataFrame]], captions: dict[int, list[str]],
+                              split_label: str = "Held-out") -> plt.Figure:
     """One pitch per cluster with the possessions closest to its centre (ordered ball path)."""
     k = len(paths)
     pitch = _pitch(line_zorder=1, line_color=PITCH_LINES)
@@ -191,12 +199,12 @@ def plot_representative_paths(paths: dict[int, list[pd.DataFrame]], captions: di
         ax.text(0.0, -0.03, "\n".join(lines), transform=ax.transAxes, ha="left", va="top",
                 fontsize=6.6, color=TEXT_SECONDARY, linespacing=1.35)
     return _finish(fig, "Representative possessions: the three closest to each cluster centre",
-                   "Held-out matches · ordered ball path (own on-ball events, completed-pass and carry ends) · "
-                   "dot = start, triangle = end · solid = closest, dashed = 2nd, dotted = 3rd",
+                   _wrap(fig, f"{split_label} matches · ordered ball path (own on-ball events, completed-pass and "
+                         "carry ends) · dot = start, triangle = end · solid = closest, dashed = 2nd, dotted = 3rd"),
                    "Closest to the centre = typical inputs, not the 'best' example")
 
 
-def plot_team_vs_league(tvl: pd.DataFrame, team: str) -> plt.Figure:
+def plot_team_vs_league(tvl: pd.DataFrame, team: str, population: str = "All scoped possessions") -> plt.Figure:
     k = len(tvl)
     fig = plt.figure(figsize=(11, 2.6 + 0.7 * k), facecolor=SURFACE)
     ax = fig.add_axes([0.12, 0.16, 0.82, 0.6])
@@ -218,5 +226,37 @@ def plot_team_vs_league(tvl: pd.DataFrame, team: str) -> plt.Figure:
     ax.legend(frameon=False, fontsize=8.5, loc="lower right")
     m_t, m_l = int(tvl["team_matches"].iloc[0]), int(tvl["league_matches"].iloc[0])
     return _finish(fig, f"{team} vs the rest of the league: cluster shares",
-                   f"All scoped possessions · {team}: {m_t} matches · others: {m_l} matches (2015/16)",
+                   f"{population} · {team}: {m_t} matches · others: {m_l} matches (2015/16)",
                    "Descriptive; a different share is not evidence of tactical intent")
+
+
+def plot_candidate_scan(results: pd.DataFrame, chosen: dict, n_train: int, n_val: int) -> plt.Figure:
+    """Day 4 model selection on validation matches: one line per experiment, pre-registered gates drawn."""
+    panels = [("silhouette_gap", "Silhouette minus null silhouette (validation)", None),
+              ("seed_ari_min", "Seed stability: minimum ARI of 10 seeds", 0.6),
+              ("bootstrap_ari_min", "Match bootstrap: minimum ARI of 20 resamples", 0.6),
+              ("min_cluster_share", "Smallest cluster (share of validation possessions)", 0.05)]
+    fig, axes = plt.subplots(2, 2, figsize=(13, 8.2), facecolor=SURFACE)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.8, bottom=0.1, wspace=0.22, hspace=0.42)
+    exps = list(dict.fromkeys(results["experiment"]))
+    styles = ["-", (0, (5, 2)), (0, (1, 1.5))]
+    for ax, (col, title, gate) in zip(axes.ravel(), panels, strict=True):
+        _style_axes(ax)
+        for i, e in enumerate(exps):
+            r = results[results["experiment"] == e].sort_values("k")
+            ax.plot(r["k"], r[col], marker="o", ms=5, lw=2, ls=styles[i % 3], color=CLUSTER_COLORS[i], label=e)
+            ax.text(r["k"].iloc[-1] + 0.1, r[col].iloc[-1], e.split("_")[0], fontsize=8, va="center",
+                    color=TEXT_PRIMARY)
+        if gate is not None:
+            ax.axhline(gate, color=TEXT_SECONDARY, lw=1, ls=(0, (4, 3)))
+            ax.text(results["k"].min(), gate, f" gate {gate}", va="bottom", fontsize=7.5, color=TEXT_SECONDARY)
+        ax.scatter([chosen["k"]], [chosen[col]], s=160, facecolor="none", edgecolor=TEXT_PRIMARY, lw=1.5, zorder=5)
+        ax.set_title(title, fontsize=9.5, loc="left", color=TEXT_PRIMARY)
+        ax.set_xticks(sorted(results["k"].unique()))
+        ax.set_xlabel("k", fontsize=8.5, color=TEXT_SECONDARY)
+    axes[0, 0].legend(fontsize=7.5, frameon=False, loc="upper right")
+    gate_note = "passed all gates" if chosen["passed_gates"] else "NO candidate passed the gates"
+    return _finish(fig, "Day 4 model selection on validation matches (open play)",
+                   f"Fitted on {n_train:,} possessions from training matches · scored on {n_val:,} from validation "
+                   f"matches · circled = selected ({chosen['experiment']}, k = {chosen['k']}, {gate_note})",
+                   "Test matches were not loaded for this figure · gates fixed before the experiment")

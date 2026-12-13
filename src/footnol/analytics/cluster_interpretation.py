@@ -206,3 +206,29 @@ def shares_within(df: pd.DataFrame, labels, team: str, by: str) -> pd.DataFrame:
     t = d.groupby([by, "side", "cluster"]).size().unstack("cluster", fill_value=0)
     n = t.sum(axis=1)
     return t.div(n, axis=0).assign(possessions=n)
+
+
+def bimodality_coefficient(x) -> float:
+    """Sarle's bimodality coefficient (sample-size corrected); > 5/9 (0.555) suggests bimodality."""
+    from scipy.stats import kurtosis, skew
+    x = np.asarray(x, dtype=float)
+    n = len(x)
+    if n < 4:
+        raise ValueError("need at least 4 values")
+    g, k = skew(x), kurtosis(x)
+    return float((g ** 2 + 1) / (k + 3 * (n - 1) ** 2 / ((n - 2) * (n - 3))))
+
+
+def two_cluster_projection(Xt: np.ndarray, centers: np.ndarray, seed: int = 0) -> dict:
+    """For k = 2: project possessions on the line joining the two centres. Two separate groups give a
+    bimodal projection; a cut through one continuous cloud gives a unimodal one. Compared with the same
+    projection of column-permuted data (null)."""
+    if centers.shape[0] != 2:
+        raise ValueError("defined for two clusters")
+    d = (centers[1] - centers[0]) / np.linalg.norm(centers[1] - centers[0])
+    rng = np.random.default_rng(seed)
+    null = np.column_stack([rng.permutation(Xt[:, j]) for j in range(Xt.shape[1])])
+    z = Xt @ d
+    return {"bimodality_coefficient": bimodality_coefficient(z),
+            "bimodality_coefficient_null": bimodality_coefficient(null @ d),
+            "histogram_counts": np.histogram(z, bins=30)[0].tolist()}

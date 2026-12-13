@@ -317,3 +317,16 @@ def test_day4_configuration_is_leak_free():
         assert "start_x" not in feats or name == "A_style"
     assert P.DAY4_FEATURE_SETS["A_style"] == cl.FEATURE_SETS["A_style"]       # Day 3 baseline unchanged
     assert {c[2] for c in P.DAY4_CANDIDATES} <= set(P.DAY4_FEATURE_SETS)
+
+
+def test_bimodality_separates_two_groups_from_one_cloud():
+    rng = np.random.default_rng(0)
+    one = rng.normal(size=(2000, 2))
+    two = np.vstack([rng.normal(-3, 1, size=(1000, 2)), rng.normal(3, 1, size=(1000, 2))])
+    centers = np.array([[-1.0, 0.0], [1.0, 0.0]])
+    assert ci.two_cluster_projection(two, centers)["bimodality_coefficient"] > 0.555
+    assert ci.two_cluster_projection(one, centers)["bimodality_coefficient"] < 0.555
+    with pytest.raises(ValueError, match="two clusters"):
+        ci.two_cluster_projection(one, np.zeros((3, 2)))
+    with pytest.raises(ValueError, match="at least 4"):
+        ci.bimodality_coefficient([1.0, 2.0])

@@ -378,3 +378,20 @@ def size_order(train_labels) -> np.ndarray:
     mapping = np.empty(k, dtype=int)
     mapping[order] = np.arange(k)
     return mapping
+
+
+# Candidate columns examined in the correlation audit (Day 3 and Day 4).
+CANDIDATE_COLUMNS = ["start_x", "start_y", "n_passes", "n_completed_passes", "n_players", "duration_s", "n_events",
+                     "n_carries", "forward_distance", "lateral_distance", "net_progression_x", "width_y", "tempo",
+                     "passes_per_10s", "lateral_share", "carry_share", "mean_pass_length", "long_pass_share",
+                     "forward_pass_ratio", "central_share", "pass_completion_ratio"]
+
+
+def candidate_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Add the derived candidates used only in the correlation audit (not model inputs)."""
+    d = df.copy()
+    d["passes_per_10s"] = 10 * d["n_passes"] / d["duration_s"].clip(lower=1)
+    d["lateral_share"] = d["lateral_distance"] / (d["forward_distance"] + d["lateral_distance"]).where(lambda s: s > 0)
+    d["long_pass_share"] = d["n_long_passes"] / d["n_passes"]
+    d["pass_completion_ratio"] = d["n_completed_passes"] / d["n_passes"]
+    return d
