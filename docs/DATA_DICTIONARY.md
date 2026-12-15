@@ -161,7 +161,7 @@ dtypes above, including nullable integers and NaN vs 0).
 | `lineups` | one per player on the team sheet | section 3 |
 | `team_match` | 2 per match | `team_match_summary`: passes, completed, completion %, shots, on target, shot goals, own goals for, goals, xG, npxG, two possession estimates |
 | `player_match` | one per player who appeared | `player_match_summary`: minutes (events), passes, completed, shots, on target, goals, assists, key passes, chances created, xG, main position |
-| `possessions` | one per playable possession | 57 columns (v2.7), defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
+| `possessions` | one per playable possession | 61 columns (v2.8), defined in `docs/POSSESSION_METHODOLOGY.md` §5 |
 | `manifests/<match_id>.json` | one per match | pipeline version, raw file sizes, validation warnings, possession validation, summary |
 | `match_summary.csv` | one per match | match_id, match_date, home/away team, home/away score (official), n_events, n_passes, n_completed_passes, n_shots, total_xg (both teams), n_possessions, clock_anomalies, validation_warnings, status (`processed`, `skipped_up_to_date`, `failed`), error |
 
@@ -237,3 +237,17 @@ Written to `data/processed/open_play/` (git-ignored).
 | `selection_summary.json` | retention, split counts, Day 3 reproduction, validation drivers |
 | `validation_*`, `test_*` | profiles, standardized inputs, play patterns, start events, team concentration, match dispersion |
 | `arsenal_*`, `per_team_match_share_spread.csv` | case study: shares vs league, by game state, home/away, opponent half |
+
+## 14. Directness outputs (`scripts/run_directness_analysis.py`, Day 5)
+
+Written to `data/processed/directness/` (git-ignored).
+
+| File | Content |
+|---|---|
+| `components_spearman_train.csv`, `components_distribution_train.csv`, `pca_loadings_train.csv` | component audit on training matches |
+| `train_team_effects_{raw,adjusted}.csv`, `train_context_coefficients.csv` | development model (estimate, lo, hi) |
+| `sensitivity_train.csv` | pre-registered variants: Arsenal effect (raw and SD units), r with primary, rank |
+| `develop_summary.json` | audit counts, split, design rank, ICC, split-half reliability, validation replication, frozen hash |
+| `frozen_model.json`, `final_test_results.json` | confirmatory plan (hashed) and its test result |
+| `test_team_effects_adjusted.csv` | team effects on test matches only |
+| `season_team_effects_{raw,adjusted,vertical_speed,forward_pass_ratio}.csv`, `season_context_coefficients.csv`, `season_arsenal_by_context.csv`, `season_descriptive.json` | full-season descriptive results (after the confirmatory test) |

@@ -5,7 +5,7 @@
 Generated outputs stay git-ignored in data/processed/; only these small,
 deliberately chosen copies are committed so the README and docs render on GitHub.
 Run scripts/day1_analysis.py, scripts/metrica_exploration.py, scripts/possession_analysis.py
-scripts/run_pattern_discovery.py and scripts/run_open_play_discovery.py first.
+scripts/run_pattern_discovery.py scripts/run_open_play_discovery.py and scripts/run_directness_analysis.py first.
 """
 
 from __future__ import annotations
@@ -30,6 +30,9 @@ SHOWCASE = [
     "open_play_model_selection.png",
     "open_play_football_metrics.png",
     "open_play_representative_paths.png",
+    "directness_team_effects.png",
+    "directness_arsenal_by_context.png",
+    "directness_sensitivity.png",
 ]
 MAX_WIDTH = 1100
 

@@ -16,7 +16,27 @@ discovery is the goal.
 AI Tactical Assistant (evidence-based answers built on the modules above; no LLM until there is real
 analysis for it to explain).
 
-## Current stage: Day 4 (open play and a corrected evaluation protocol)
+## Current stage: Day 5 (continuous open-play directness and team differences)
+
+**Day 5** ([docs/DAY5_REPORT.md](docs/DAY5_REPORT.md), [methodology](docs/DIRECTNESS_METHODOLOGY.md)):
+
+* **Directness, defined before team results were seen:** primary = path directness (net forward
+  progression / total ball-path length, in [−1, 1]); secondary = vertical speed and forward-pass ratio;
+  possession length kept as a separate dimension. Composite indices and PCA compared, not used as primary.
+* **Context before each possession:** score from earlier possessions only (official scores reproduced),
+  minute from the repaired clock, home/away and opponent from metadata, red cards before the first own event.
+* **Model:** team + opponent (sum-to-zero) + context, 1,000-resample match bootstrap, ICC, replication on
+  held-out matches, 11 pre-registered sensitivity variants.
+* **Result:** team differences are real but small (team SD 0.08 possession SD, ICC 0.15) and replicate on
+  test matches (r = 0.57). Context adjustment changes almost nothing. **Arsenal is not distinguishable
+  from the average team** (adjusted −0.016 [−0.031, 0.001], 14th of 20).
+
+<p>
+<img src="docs/images/directness_team_effects.png" width="48%" alt="Team differences in open-play path directness">
+<img src="docs/images/directness_arsenal_by_context.png" width="48%" alt="Arsenal directness by context">
+</p>
+
+## Day 4 (open play and a corrected evaluation protocol)
 
 **Day 4** ([docs/DAY4_REPORT.md](docs/DAY4_REPORT.md), [methodology](docs/OPEN_PLAY_METHODOLOGY.md)):
 
@@ -75,7 +95,7 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-184 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
+207 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
@@ -156,6 +176,13 @@ Day 4 (open play; pipeline v2.7; the test stage runs only after the select stage
 ```bash
 python scripts/run_open_play_discovery.py --stage select
 python scripts/run_open_play_discovery.py --stage test
+```
+
+Day 5 (directness; pipeline v2.8; the test stage runs only after the develop stage froze the plan):
+
+```bash
+python scripts/run_directness_analysis.py --stage develop
+python scripts/run_directness_analysis.py --stage test
 ```
 
 About 2 minutes and 1.3 GB peak memory; tables in `data/processed/clustering/`, figures `clusters_*.png`.

@@ -49,10 +49,14 @@ Entry points: `scripts/statsbomb_coverage.py`, `scripts/day1_analysis.py`,
 | Analytics | `analytics/clustering.py` | Day 3: scope, style features, match split, sklearn Pipeline (log1p -> scaler -> K-Means), evaluation, Ward/DBSCAN probes, leakage probe | read files or plot |
 | Analytics | `analytics/open_play.py` | Day 4: restart actions from StatsBomb pass/shot types, possession origin, mutually exclusive analysis groups, counts | cluster or split |
 | Analytics | `analytics/protocol.py` | Day 4: match-level train/validation/test split, validation-only candidate evaluation, pre-registered selection rule, freeze / test lock | read files or plot |
+| Analytics | `analytics/directness.py` | Day 5: directness components and outcomes, winsorisation, composite index, PCA (fitted on training) | fit team models |
+| Analytics | `analytics/context.py` | Day 5: context before each possession (score, minute, home/away, opponent, dismissals), checked against official scores | read files |
+| Analytics | `analytics/team_effects.py` | Day 5: OLS with sum-to-zero team/opponent effects, match bootstrap, ICC, replication, analysis plan | read files or plot |
 | Analytics | `analytics/cluster_interpretation.py` | cluster profiles, representatives, match/team dispersion, team vs league with match-bootstrap intervals | fit models |
 | Orchestration | `pipeline/season.py` | one match at a time -> per-match Parquet + manifest; idempotent, resumable | implement metrics (it calls analytics) |
 | Presentation | `visualization/pitch.py` | coordinate transforms, orientation checks, figures | compute metrics beyond what a plot needs |
 | Presentation | `visualization/possessions.py` | possession figures (start zones, distributions, progression, sequences) | compute metrics |
+| Presentation | `visualization/directness.py` | team forest plot, sensitivity, context breakdown, match distribution | compute metrics |
 | Presentation | `visualization/clusters.py` | k selection, correlation, input profiles, football metrics, location density, representative paths, team vs league | compute metrics |
 | Config | `paths.py`, `config/day1_matches.json` | where data lives; which matches and why | contain logic |
 

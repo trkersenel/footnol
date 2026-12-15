@@ -91,6 +91,8 @@ left). Zone names combine both, e.g. `attacking_third_centre`. Boundaries belong
 | `start_restart_type` | restart type of the first own on-ball event (StatsBomb `pass.type` / `shot.type`), else empty; v2.7 |
 | `n_restart_actions` | own restart actions in the chain (in 2015/16 always the first event, so 0 or 1); v2.7 |
 | `origin`, `origin_pattern_conflict` | open_play / corner / free_kick / throw_in / goal_kick / kick_off / penalty / drop_ball / restart_unconfirmed / other, and whether `play_pattern` disagrees (`docs/OPEN_PLAY_METHODOLOGY.md`); v2.7 |
+| `start_index` | StatsBomb event index of the first own on-ball event (orders possessions; times red cards); v2.8 |
+| `backward_distance`, `path_length`, `path_net_progression` | sum of backward x steps, sum of Euclidean step lengths, and last minus first x of the ordered ball path (= forward − backward distance); v2.8 |
 | `reached_attacking_third` | `max_x ≥ 80` |
 | `is_counter` | `play_pattern == "From Counter"` (StatsBomb's own definition) |
 | `from_restart` | play pattern From Corner / Free Kick / Throw In / Goal Kick / Kick Off ("From Keeper" is open play) |
