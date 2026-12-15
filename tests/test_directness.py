@@ -158,3 +158,11 @@ def test_residualize_removes_context_not_team():
 def test_replication_metric():
     a = pd.Series({"A": 1.0, "B": 2.0, "C": 3.0})
     assert te.replication(a, a * 2) == {"pearson": pytest.approx(1.0), "spearman": 1.0, "teams": 3}
+
+
+def test_fast_bootstrap_matches_the_generic_one():
+    df = league(n_poss=10)
+    fast, deficient = te.bootstrap_fit(df, "y", TEAMS, n_boot=6, seed=4)
+    slow = te.match_bootstrap(df, lambda d: te.fit(d, "y", TEAMS)[0], n_boot=6, seed=4)
+    assert deficient == 0
+    assert fast[[f"effect[{t}]" for t in TEAMS]].to_numpy() == pytest.approx(slow[TEAMS].to_numpy())

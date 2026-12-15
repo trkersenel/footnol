@@ -159,3 +159,31 @@ CONFIRMATORY = {
     "arsenal": "adjusted Arsenal effect estimated on test matches only, 95% match-bootstrap interval",
     "test_runs": "once, after this plan and the development results are committed",
 }
+
+
+def bootstrap_fit(df: pd.DataFrame, outcome: str, teams: list[str], context=CONTEXT_TERMS, opponent: bool = True,
+                  extra: dict | None = None, n_boot: int = N_BOOT, seed: int = BOOT_SEED) -> tuple[pd.DataFrame, int]:
+    """Match bootstrap of :func:`fit`, fast: the design matrix is built once and whole matches' rows are
+    resampled. Returns (one row of coefficients + team effects per resample, number of rank-deficient
+    resamples, which are dropped). Same resampling as :func:`match_bootstrap` with the same seed."""
+    cols = [outcome, "team", *(["opponent"] if opponent else []), *context, *(extra or {})]
+    if df[cols].isna().any().any():
+        raise ValueError("missing values: not imputed")
+    X, names = design(df, teams, context, opponent, extra)
+    y = df[outcome].to_numpy(float)
+    order = df["match_id"].to_numpy()
+    rows = {m: np.flatnonzero(order == m) for m in np.unique(order)}
+    ids = np.array(sorted(rows))
+    rng = np.random.default_rng(seed)
+    team_cols = [names.index(f"team[{t}]") for t in teams[:-1]]
+    out, deficient = [], 0
+    for _ in range(n_boot):
+        idx = np.concatenate([rows[m] for m in rng.choice(ids, size=len(ids), replace=True)])
+        Xb = X[idx]
+        if not design_rank_ok(Xb):
+            deficient += 1
+            continue
+        beta, *_ = np.linalg.lstsq(Xb, y[idx], rcond=None)
+        t = beta[team_cols]
+        out.append(np.concatenate([beta, np.append(t, -t.sum())]))
+    return pd.DataFrame(out, columns=names + [f"effect[{t}]" for t in teams]), deficient
