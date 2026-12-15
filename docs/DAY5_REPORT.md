@@ -225,7 +225,8 @@ zero-length paths; no analysed possession lacks a location).
   runs (`8111a5f`, `388f342`, `6bdb421`). In each, the Ubuntu job passed and the macOS (Apple Silicon)
   job was **cancelled** with "The job was not acquired by Runner of type hosted even after multiple
   attempts" (GitHub capacity for macOS arm64 runners), so no test ran on macOS. The cancelled macOS job of
-  `6bdb421` was re-run and was still queued when this was written. **Day 5 is therefore verified on
+  `6bdb421` was re-run once and was cancelled again for the same reason; the run for the documentation
+  fix `bc33dd5` had Ubuntu passing and macOS queued when this was written. **Day 5 is therefore verified on
   Linux only**; macOS / Apple Silicon is not verified for Day 5 (by CI or on the MacBook).
 * Memory: develop 0.8 GB, test 0.9 GB peak; events read with 6 columns only (dismissals, minute check).
 
