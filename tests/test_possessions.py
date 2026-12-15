@@ -295,3 +295,14 @@ def test_ordered_path_follows_event_order(events):
     assert list(zip(path["x"], path["y"], strict=True)) == [(60.0, 40.0), (80.0, 30.0), (80.0, 30.0)]
     with pytest.raises(ValueError, match="no own on-ball"):
         ordered_path(events, 99)
+
+
+def test_path_length_backward_and_net_progression(poss):
+    """Possession 3 path: (90,40)->(110,40)->(110,40)->(95,30)->(105,35)->(105,35)."""
+    p3 = poss.loc[3]
+    assert p3["backward_distance"] == pytest.approx(15.0)
+    assert p3["forward_distance"] - p3["backward_distance"] == pytest.approx(p3["path_net_progression"])
+    assert p3["path_net_progression"] == pytest.approx(15.0)
+    assert p3["path_length"] == pytest.approx(20.0 + (15**2 + 10**2) ** 0.5 + (10**2 + 5**2) ** 0.5)
+    assert poss.loc[1, "path_length"] == pytest.approx((20**2 + 10**2) ** 0.5)
+    assert poss["start_index"].is_monotonic_increasing

@@ -56,7 +56,7 @@ THIRDS = ("defensive_third", "middle_third", "attacking_third")
 CHANNELS = ("left", "centre", "right")
 
 POSSESSION_COLUMNS = [
-    "match_id", "possession", "team", "period", "play_pattern", "start_event_type", "start_restart_type",
+    "match_id", "possession", "team", "period", "start_index", "play_pattern", "start_event_type", "start_restart_type",
     "n_restart_actions", "origin", "origin_pattern_conflict",
     "start_time", "end_time", "start_clock_s", "end_clock_s", "duration_s",
     "start_x", "start_y", "end_x", "end_y", "start_zone", "end_zone",
@@ -64,7 +64,7 @@ POSSESSION_COLUMNS = [
     "n_events", "n_events_total", "n_passes", "n_completed_passes", "n_forward_passes",
     "n_completed_forward_passes", "n_carries", "n_dribbles", "n_shots", "n_players",
     "xg", "has_shot", "n_goals", "has_goal", "n_opponent_shots", "opponent_xg", "n_opponent_goals", "opponent_goal",
-    "forward_distance", "lateral_distance", "n_final_third_entries", "central_share", "mean_pass_length",
+    "forward_distance", "backward_distance", "path_length", "path_net_progression", "lateral_distance", "n_final_third_entries", "central_share", "mean_pass_length",
     "n_long_passes", "reached_attacking_third", "is_counter", "from_restart",
     "next_possession_team", "next_play_pattern", "end_reason", "outcome",
 ]
@@ -236,6 +236,8 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     prev_x = ordered.groupby("possession")["x"].shift()
     entry = (prev_x < X_EDGES[1]) & (ordered["x"] >= X_EDGES[1])
     path_sums = pd.DataFrame({"possession": ordered["possession"], "_fwd": step_dx.clip(lower=0).fillna(0.0),
+                              "_bwd": (-step_dx).clip(lower=0).fillna(0.0),
+                              "_len": np.hypot(step_dx.fillna(0.0), step_dy.fillna(0.0)),
                               "_lat": step_dy.abs().fillna(0.0), "_entry": entry.astype(int)}
                              ).groupby("possession").sum()
     loc_y = own["location_y"]
@@ -266,6 +268,7 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
     out["period"] = chain_period.loc[keep].astype(int)
     out["play_pattern"] = g_chain["play_pattern"].first()
     out["start_event_type"] = first["event_type"]
+    out["start_index"] = first["index"].astype(int)           # StatsBomb event index of the first own event
     # Origin: restart type of the first own on-ball event (StatsBomb pass/shot type), see open_play.py
     out["start_restart_type"] = restart_action(first["event_type"], first["pass_type"], first["shot_type"]).reindex(keep)
     own_restart = restart_action(own["event_type"], own["pass_type"], own["shot_type"])
@@ -309,6 +312,10 @@ def extract_possessions(events: pd.DataFrame) -> pd.DataFrame:
                                + opp_og.groupby("possession").size().reindex(keep, fill_value=0)).astype(int)
     out["opponent_goal"] = out["n_opponent_goals"] > 0
     out["forward_distance"] = path_sums["_fwd"].reindex(keep, fill_value=0.0).astype(float)
+    out["backward_distance"] = path_sums["_bwd"].reindex(keep, fill_value=0.0).astype(float)
+    out["path_length"] = path_sums["_len"].reindex(keep, fill_value=0.0).astype(float)
+    g_ord = ordered.groupby("possession")["x"]
+    out["path_net_progression"] = (g_ord.last() - g_ord.first()).reindex(keep, fill_value=0.0).astype(float)
     out["lateral_distance"] = path_sums["_lat"].reindex(keep, fill_value=0.0).astype(float)
     out["n_final_third_entries"] = path_sums["_entry"].reindex(keep, fill_value=0).astype(int)
     out["central_share"] = central.groupby("possession")["_central"].mean().reindex(keep).astype(float)
