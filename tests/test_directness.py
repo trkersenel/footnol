@@ -166,3 +166,11 @@ def test_fast_bootstrap_matches_the_generic_one():
     slow = te.match_bootstrap(df, lambda d: te.fit(d, "y", TEAMS)[0], n_boot=6, seed=4)
     assert deficient == 0
     assert fast[[f"effect[{t}]" for t in TEAMS]].to_numpy() == pytest.approx(slow[TEAMS].to_numpy())
+
+
+def test_ratio_of_match_sums_equals_possession_mean():
+    """The context breakdown's bootstrap resamples matches and takes sum / count, which for the full
+    sample is exactly the possession-level mean."""
+    df = league(n_poss=7)
+    g = df.groupby("match_id")["y"].agg(["sum", "count"])
+    assert g["sum"].sum() / g["count"].sum() == pytest.approx(df["y"].mean())

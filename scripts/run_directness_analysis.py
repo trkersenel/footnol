@@ -292,10 +292,14 @@ def stage_test(cid: int, sid: int, team: str) -> None:
     save_figure(vd.plot_match_distribution(tm, team, "path directness"), VISUALIZATION_DIR / "directness_match_distribution.png")
     is_t = full["team"] == team
 
-    def mean_ci(mask):
+    def mean_ci(mask, n_boot: int = 1000):
+        """Mean of the primary outcome with a match-bootstrap interval (ratio of resampled match sums)."""
         sub = full[mask]
-        b = te.match_bootstrap(sub, lambda x: pd.Series({"m": x[PRIMARY].mean()}), n_boot=500)
-        return sub[PRIMARY].mean(), b["m"].quantile(0.025), b["m"].quantile(0.975), int(mask.sum())
+        g = sub.groupby("match_id")[PRIMARY].agg(["sum", "count"])
+        rng = np.random.default_rng(te.BOOT_SEED)
+        draws = rng.integers(0, len(g), size=(n_boot, len(g)))
+        ms = g["sum"].to_numpy()[draws].sum(axis=1) / g["count"].to_numpy()[draws].sum(axis=1)
+        return sub[PRIMARY].mean(), np.quantile(ms, 0.025), np.quantile(ms, 0.975), int(mask.sum())
 
     rows = {}
     for col in ("game_state", "is_home", "minute_window", "numbers"):

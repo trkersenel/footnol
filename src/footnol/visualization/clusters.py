@@ -32,7 +32,7 @@ DIVERGING = LinearSegmentedColormap.from_list("blue_grey_orange", ["#1757ac", "#
 
 def _wrap(fig: plt.Figure, text: str) -> str:
     """Wrap a subtitle to the figure width (about 15 characters per inch at subtitle size)."""
-    return textwrap.fill(text, width=int(fig.get_figwidth() * 15))
+    return textwrap.fill(text, width=int(fig.get_figwidth() * 13))
 
 
 def cluster_name(c: int) -> str:

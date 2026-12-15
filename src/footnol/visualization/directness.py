@@ -78,7 +78,7 @@ def plot_context_breakdown(table: pd.DataFrame, team: str, outcome_label: str) -
                     fmt="o", ms=5, color=col, capsize=2, lw=1.3, label=lab)
     ax.set_yticks(y, [f"{a}: {b}" for a, b in t.index], fontsize=8.5)
     for yi, r in zip(y, t.itertuples(), strict=True):
-        ax.text(1.02, yi, f"n = {r.team_n}", transform=ax.get_yaxis_transform(), va="center", fontsize=7.5,
+        ax.text(1.02, yi, f"n = {int(r.team_n)}", transform=ax.get_yaxis_transform(), va="center", fontsize=7.5,
                 color=TEXT_SECONDARY)
     ax.set_xlabel(f"mean {outcome_label} (95% match-bootstrap interval)", fontsize=8.5, color=TEXT_SECONDARY)
     ax.legend(frameon=False, fontsize=8.5, loc="lower right")
