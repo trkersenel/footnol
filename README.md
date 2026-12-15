@@ -95,7 +95,9 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-207 tests and a Ruff lint run in CI on Ubuntu and macOS (Apple Silicon).
+207 tests (local run) and a Ruff lint run. CI runs both on Ubuntu and macOS (Apple Silicon); the macOS
+job is sometimes cancelled when GitHub cannot assign a runner, so check the Actions tab for the status of
+a given commit (Day 5 status: DAY5_REPORT §13).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free

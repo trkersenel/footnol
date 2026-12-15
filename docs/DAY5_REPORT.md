@@ -18,7 +18,9 @@ but "directness profile" here means a modest average tendency, not a tactical id
 
 ## 1. Audit summary
 
-* `main` at `f26f79d`, 184 tests passing, Ruff clean, CI green on Ubuntu and macOS.
+* **Starting point, before any Day 5 change:** `main` at `f26f79d` (end of Day 4) with 184 tests passing
+  locally, Ruff clean, and its CI run green on Ubuntu and macOS. Day 5 adds 23 tests: **207 at the end of
+  Day 5** (§13). The CI status of the Day 5 commits is in §13.
 * **Open-play definition** (open_play.py): origin = restart type of the first own on-ball event from
   StatsBomb pass/shot types; analysis group "open play" = open-play origin and no restart in the chain.
   Re-run today: **31,804 open-play possessions** - no discrepancy. Clustering scope (≥ 3 own events,
@@ -217,7 +219,14 @@ zero-length paths; no analysed possession lacks a location).
   `visualization/directness.py`, `scripts/run_directness_analysis.py`, `tests/test_directness.py`,
   `tests/test_context.py`, `docs/DIRECTNESS_METHODOLOGY.md`, this report. Pipeline v2.8 (4 new
   possession columns). No new dependency (NumPy, pandas, scikit-learn PCA, SciPy already present).
-* Tests: 207 passed (184 before Day 5 + 23 new), Ruff clean, Python 3.11.15.
+* Tests: 207 passed locally (184 before Day 5 + 23 new), Ruff clean, Python 3.11.15; a fresh clone with
+  no data: 205 passed, 2 skipped (the two real-match integration tests need cached data).
+* **CI (GitHub Actions), status on 2026-12-15:** the workflow result is **failure** for all three Day 5
+  runs (`8111a5f`, `388f342`, `6bdb421`). In each, the Ubuntu job passed and the macOS (Apple Silicon)
+  job was **cancelled** with "The job was not acquired by Runner of type hosted even after multiple
+  attempts" (GitHub capacity for macOS arm64 runners), so no test ran on macOS. The cancelled macOS job of
+  `6bdb421` was re-run and was still queued when this was written. **Day 5 is therefore verified on
+  Linux only**; macOS / Apple Silicon is not verified for Day 5 (by CI or on the MacBook).
 * Memory: develop 0.8 GB, test 0.9 GB peak; events read with 6 columns only (dismissals, minute check).
 
 ## 14. Reproduce
