@@ -144,7 +144,10 @@ def evaluate(train: pd.DataFrame, held: pd.DataFrame, outcome: str, specs: dict[
         beta, *_ = np.linalg.lstsq(Xtr, y, rcond=None)
         ph = Xho @ beta
         sse[name] = np.bincount(m, (yh - ph) ** 2, M)
+        sd = Xtr[:, 1:].std(axis=0)
+        scaled = np.column_stack([Xtr[:, :1], (Xtr[:, 1:] - Xtr[:, 1:].mean(axis=0)) / np.where(sd > 0, sd, 1)])
         rows[name] = {"columns": len(names), "condition_number": float(np.linalg.cond(Xtr)),
+                      "condition_number_standardized": float(np.linalg.cond(scaled)),
                       "r2_train": _r2(y, Xtr @ beta), "r2_held": _r2(yh, ph), "mse_held": float(((yh - ph) ** 2).mean()),
                       "train_possessions": len(train), "held_possessions": len(held), "held_matches": int(M)}
     rng = np.random.default_rng(seed)
