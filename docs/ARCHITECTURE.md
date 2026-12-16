@@ -55,12 +55,15 @@ Entry points: `scripts/statsbomb_coverage.py`, `scripts/day1_analysis.py`,
 | Analytics | `analytics/regains.py` | Day 6: rule-based regain label per possession from an evidence window (previous + current possession), evidence event, regain / first-event / previous-end locations | read files or fit models |
 | Analytics | `analytics/regain_context.py` | Day 6: thirds, 3 x 3 zones, quarters, halves, distance to goal; 1:1 join of labels to possessions (raises on duplicates) | classify |
 | Analytics | `analytics/regain_analysis.py` | Day 6: group summaries with match-bootstrap intervals, baseline vs extended model comparison on held-out matches, term effects, interaction support check, leave-one-team-out, single-team model | read files or plot |
+| Analytics | `analytics/geometry.py` | Day 7: frame normalisation, pitch checks, directional outcomes, restricted cubic splines and location bins fitted on training rows, frozen-artifact hashing | fit models |
+| Analytics | `analytics/geometry_analysis.py` | Day 7: model designs (team/opponent/context/categories/geometry), train-fit / held-score comparison with match-resampled gains, fast match bootstrap, team tables with rank intervals, matched-cell comparison | read files or plot |
 | Analytics | `analytics/cluster_interpretation.py` | cluster profiles, representatives, match/team dispersion, team vs league with match-bootstrap intervals | fit models |
 | Orchestration | `pipeline/season.py` | one match at a time -> per-match Parquet + manifest; idempotent, resumable | implement metrics (it calls analytics) |
 | Presentation | `visualization/pitch.py` | coordinate transforms, orientation checks, figures | compute metrics beyond what a plot needs |
 | Presentation | `visualization/possessions.py` | possession figures (start zones, distributions, progression, sequences) | compute metrics |
 | Presentation | `visualization/directness.py` | team forest plot, sensitivity, context breakdown, match distribution | compute metrics |
 | Presentation | `visualization/regains.py` | regain heatmaps, directness by type, zone grids, team vs league profile, match variation, model comparison | compute metrics |
+| Presentation | `visualization/geometry.py` | start vs directness, directness map, raw vs adjusted type differences, model comparison, team effects, Arsenal vs league, matched cells, outcome distributions (reads saved outputs) | compute metrics |
 | Presentation | `visualization/clusters.py` | k selection, correlation, input profiles, football metrics, location density, representative paths, team vs league | compute metrics |
 | Config | `paths.py`, `config/day1_matches.json` | where data lives; which matches and why | contain logic |
 
@@ -141,6 +144,20 @@ flowchart LR
     SP -->|train -> validation| CMP[baseline vs extended<br/>choose form]
     CMP --> TEST[re-used test matches: once]
     RC --> DESC[full-season description, Arsenal]
+```
+
+### Day 7 data flow
+
+```mermaid
+flowchart LR
+    D6[(Day 6 possession table<br/>cache key checked)] --> OUT7[geometry outcomes]
+    OUT7 --> SP{Day 4 split}
+    SP -->|train| FIT[knots, levels, OLS]
+    SP -->|validation| SEL[interaction rule,<br/>model comparison]
+    FIT --> SEL
+    SEL --> TEST[re-used test matches: scored once]
+    OUT7 --> SEASON[season description:<br/>teams, Arsenal, matched cells]
+    H[(hash Day 5/6 outputs<br/>before and after)] -.-> OUT7
 ```
 
 **Storage decision (Day 2).** Per-match Parquet files, no database (brief), chosen over CSV after a

@@ -281,3 +281,28 @@ Written to `data/processed/regains/` (git-ignored). Definitions: `docs/REGAIN_ME
 | `term_effects_train*.csv`, `context_coefficients_base_vs_ext.csv`, `leave_one_team_out_train.csv`, `interaction_cells_train.csv` | training-match coefficients |
 | `strict_vs_broad.csv`, `type_by_evidence_event.csv`, `open_play_type_by_team.csv` | classification checks |
 | `arsenal_*.csv`, `team_match_regain_variation.csv` | Arsenal case study and match-to-match variation |
+
+## 16. Geometry outputs (`scripts/run_geometry_analysis.py`, Day 7)
+
+Written to `data/processed/geometry/` (git-ignored). Definitions: `docs/GEOMETRY_METHODOLOGY.md`.
+
+| Column (`analysis_table.parquet`, added to the Day 6 table) | Definition | When missing |
+|---|---|---|
+| `straightness` | hypot(end_x − start_x, end_y − start_y) / path_length | path_length ≤ 0 |
+| `forward_share`, `backward_share` | forward_distance / path_length, backward_distance / path_length | path_length ≤ 0 |
+| `available_space_use` | (end_x − start_x) / (120 − min(start_x, 115)) | never |
+| `short_path` | path_length < 1 yd | never |
+| `distance_to_goal`, `goal_angle` | from the start to the goal centre (120, 40); angle in degrees from the goal line normal | never |
+| `start_cell` | 5-yd start-x bin / channel | never |
+
+| File | Content |
+|---|---|
+| `summary.json` | split, audit (identities, pitch checks), interaction decision, reproduction of Day 5/6, Q1 numbers, re-used test result, team summary, frozen-artifact check |
+| `models_validation.csv`, `model_gains_validation.csv`, `models_test_reused.csv`, `model_gains_test_reused.csv` | nested models: R², MSE, columns, condition numbers; gains with intervals |
+| `coefficients_train_<model>.csv`, `q1_third_coefficients.csv`, `geometry_curve_train.csv` | training coefficients (95% match bootstrap) |
+| `alt_outcomes_*.csv`, `outcome_distributions_train.csv`, `outcome_spearman_train.csv` | alternative outcomes |
+| `matched_differences_season.csv` | matched-cell type comparisons with counts, 95% and Bonferroni intervals |
+| `team_effects_season_<model>.csv` | team effects, intervals, ranks and rank intervals |
+| `sensitivity_validation.csv`, `leave_one_team_out_train.csv` | sensitivity |
+| `profile_*.csv`, `directness_map_season.csv`, `type_raw_differences_season.csv`, `train_match_ids.csv` | figure inputs |
+

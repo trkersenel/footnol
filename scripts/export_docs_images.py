@@ -6,7 +6,7 @@ Generated outputs stay git-ignored in data/processed/; only these small,
 deliberately chosen copies are committed so the README and docs render on GitHub.
 Run scripts/day1_analysis.py, scripts/metrica_exploration.py, scripts/possession_analysis.py
 scripts/run_pattern_discovery.py scripts/run_open_play_discovery.py, scripts/run_directness_analysis.py and
-scripts/run_regain_analysis.py first.
+scripts/run_regain_analysis.py and scripts/run_geometry_analysis.py first.
 """
 
 from __future__ import annotations
@@ -42,6 +42,14 @@ SHOWCASE = [
     "regains_arsenal_vs_league.png",
     "regains_match_variation.png",
     "regains_model_comparison.png",
+    "geometry_start_vs_directness.png",
+    "geometry_directness_map.png",
+    "geometry_type_raw_vs_adjusted.png",
+    "geometry_model_comparison.png",
+    "geometry_team_effects.png",
+    "geometry_arsenal_vs_league.png",
+    "geometry_matched_types.png",
+    "geometry_outcome_distributions.png",
 ]
 MAX_WIDTH = 1100
 

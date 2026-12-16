@@ -16,7 +16,27 @@ discovery is the goal.
 AI Tactical Assistant (evidence-based answers built on the modules above; no LLM until there is real
 analysis for it to explain).
 
-## Current stage: Day 6 (possession regain and context)
+## Current stage: Day 7 (pitch geometry vs tactical behaviour)
+
+**Day 7** ([docs/DAY7_REPORT.md](docs/DAY7_REPORT.md), [methodology](docs/GEOMETRY_METHODOLOGY.md),
+[plan](docs/DAY7_PLAN.md)):
+
+* **The bound is exact:** path directness = (end x − start x) / path length, so the space ahead of the
+  start limits it. Start coordinates enter as restricted cubic splines learned on training matches only.
+* **Result: mostly geometry.** Start coordinates alone (7 spline columns) predict held-out directness
+  better than Day 6's full model (R² 0.107 vs 0.092). Day 6's regain-third terms shrink by 83% and add
+  nothing out of sample. Regain type adds a little only through goalkeeper possessions; for outfield
+  regains it adds nothing on any of seven outcomes. Match context adds nothing beyond geometry.
+* **What survives:** small, reproducible team differences (0.07 possession SDs; rankings depend on the
+  outcome). **Arsenal** is slightly below average after adjustment (−0.019, rank 15), not after
+  correcting for 20 teams. The test matches were re-used (fourth time); nothing is called confirmed.
+
+<p>
+<img src="docs/images/geometry_start_vs_directness.png" width="48%" alt="Start location vs path directness">
+<img src="docs/images/geometry_model_comparison.png" width="48%" alt="Nested model comparison">
+</p>
+
+## Day 6 (possession regain and context)
 
 **Day 6** ([docs/DAY6_REPORT.md](docs/DAY6_REPORT.md), [methodology](docs/REGAIN_METHODOLOGY.md),
 [plan](docs/DAY6_PLAN.md)):
@@ -117,9 +137,9 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-236 tests (local run) and a Ruff lint run. CI runs both on Ubuntu and macOS (Apple Silicon); the macOS
+254 tests (local run) and a Ruff lint run. CI runs both on Ubuntu and macOS (Apple Silicon); the macOS
 job is sometimes cancelled when GitHub cannot assign a runner, so check the Actions tab for the status of
-a given commit (Day 5 status: DAY5_REPORT §13; Day 6: DAY6_REPORT §13).
+a given commit (Day 5 status: DAY5_REPORT §13; Day 6: DAY6_REPORT §13; Day 7: DAY7_REPORT §13).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
@@ -215,6 +235,13 @@ Day 6 (regains; pipeline v2.9; uses Day 5's frozen winsor limits; about 9 minute
 python scripts/run_regain_analysis.py
 ```
 
+Day 7 (geometry; reads the Day 6 table and Day 5's frozen limits, writes only `data/processed/geometry/`;
+about 45 s, 1.3 GB peak):
+
+```bash
+python scripts/run_geometry_analysis.py
+```
+
 About 2 minutes and 1.3 GB peak memory; tables in `data/processed/clustering/`, figures `clusters_*.png`.
 
 1. Arsenal's 38 matches (idempotent; re-runs skip finished matches).
@@ -277,6 +304,9 @@ selection), `scripts/` (reproducible runs outside notebooks), `data/raw/metrica/
 
 | Document | Content |
 |---|---|
+| [docs/DAY7_REPORT.md](docs/DAY7_REPORT.md) | Day 7 report: geometry-conditioned directness, regain types, teams, Arsenal, alternative outcomes |
+| [docs/GEOMETRY_METHODOLOGY.md](docs/GEOMETRY_METHODOLOGY.md) | coordinates, outcome definitions, spline features, models, matched cells, split history |
+| [docs/DAY7_PLAN.md](docs/DAY7_PLAN.md) | Day 7 plan written before the analysis |
 | [docs/DAY6_REPORT.md](docs/DAY6_REPORT.md) | Day 6 report: regain types and locations, models, Arsenal, sensitivity |
 | [docs/REGAIN_METHODOLOGY.md](docs/REGAIN_METHODOLOGY.md) | regain rules, evidence window, locations, manual inspection, statistics, split history |
 | [docs/DAY6_PLAN.md](docs/DAY6_PLAN.md) | Day 6 plan written before the analysis |
