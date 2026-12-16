@@ -61,6 +61,9 @@ EVENT_COLUMNS: list[str] = [
     "under_pressure", "off_camera", "out", "counterpress",
     # generic outcome of the event's type-specific object (NaN == no outcome recorded)
     "outcome",
+    "detail_type",                       # type of the event's own detail object (duel.type, goalkeeper.type ...)
+    "ball_recovery_offensive",
+    "ball_recovery_failure",
     # passes
     "pass_end_x", "pass_end_y", "pass_length", "pass_angle", "pass_height",
     "pass_type", "pass_body_part", "pass_outcome", "pass_recipient",
@@ -252,6 +255,9 @@ def _normalize_event(e: dict, match_id: int | None) -> dict[str, Any]:
         "out": e.get("out"),
         "counterpress": e.get("counterpress"),
         "outcome": get_nested(detail, "outcome", "name"),
+        "detail_type": get_nested(detail, "type", "name"),
+        "ball_recovery_offensive": bool(get_nested(e, "ball_recovery", "offensive", default=False)),
+        "ball_recovery_failure": bool(get_nested(e, "ball_recovery", "recovery_failure", default=False)),
         "pass_end_x": pass_end_x,
         "pass_end_y": pass_end_y,
         "pass_length": get_nested(e, "pass", "length"),

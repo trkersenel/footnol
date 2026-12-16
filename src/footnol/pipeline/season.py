@@ -51,7 +51,7 @@ from footnol.paths import PROCESSED_DIR
 logger = logging.getLogger(__name__)
 
 # Bump when processing logic changes: every match is then rebuilt on the next run.
-PIPELINE_VERSION = "2.8"  # 2.8: start_index, backward_distance, path_length, path_net_progression (Day 5)
+PIPELINE_VERSION = "2.9"  # 2.9: event detail_type, ball_recovery_offensive, ball_recovery_failure (Day 6)
 TABLES = ("events", "lineups", "team_match", "player_match", "possessions")
 SUMMARY_COLUMNS = [
     "match_id", "match_date", "home_team", "away_team", "home_score", "away_score",
