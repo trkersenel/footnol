@@ -103,3 +103,12 @@ def test_subset_effects_on_one_team():
     with pytest.raises(ValueError, match="rank deficient"):
         ra.subset_effects(a[a["regain_third"] == "middle"].assign(x="k"), "path_directness", {"regain_third": "defensive",
                                                                                                 "x": "z"}, n_boot=5)
+
+
+def test_subset_effects_refuses_when_most_resamples_are_rank_deficient():
+    df = league(zone_matters=True, seed=5)
+    a = df[df["team"] == "A"].copy()
+    one = a["match_id"] == a["match_id"].iloc[0]          # a level seen in one match only
+    a["rare"] = np.where(one, "yes", "no")
+    with pytest.raises(ValueError, match="full rank"):
+        ra.subset_effects(a, "path_directness", {"regain_third": "defensive", "rare": "no"}, n_boot=200)

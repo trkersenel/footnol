@@ -95,12 +95,25 @@ def test_tackle_has_priority_over_the_opponents_dispossession():
     assert label(ev, poss((1, "A", 1, "open_play"), (2, "B", 5, "open_play")))[0] == "tackle_duel"
 
 
-def test_opponent_error_location_is_mirrored():
+def test_opponent_error_location_is_the_regaining_touch():
     ev = opp_then((3, 1, "A", "A", "Miscontrol", 90.0, 10.0), (4, 2, "B", "B", "Carry", 31.0, 70.0))
     lab, row = label(ev, poss((1, "A", 1, "open_play"), (2, "B", 4, "open_play")))
-    assert lab == "opponent_error" and row["evidence_by_opponent"]
-    assert (row["regain_x"], row["regain_y"]) == (30.0, 70.0)                  # 120 - 90, 80 - 10
-    assert (row["prev_end_x"], row["prev_end_y"]) == (30.0, 70.0)
+    assert lab == "opponent_error" and row["evidence_by_opponent"] and row["evidence_event_id"] == "e3"
+    assert (row["regain_x"], row["regain_y"]) == (31.0, 70.0)
+    assert row["regain_location_source"] == "own_touch_after_error"
+    assert (row["prev_end_x"], row["prev_end_y"]) == (30.0, 70.0)               # mirrored: 120 - 90, 80 - 10
+
+
+def test_window_never_reaches_an_earlier_possession():
+    # A is dispossessed (possession 1), B wins the duel out of play, A restarts with a goal kick
+    # (possession 2) that goes astray, B recovers it (possession 3): a recovery, not A's earlier error.
+    ev = seq((1, 1, "A", "A", "Dispossessed", 2.0, 23.0), (2, 1, "A", "B", "Duel", 118.0, 57.0,
+                                                           {"detail_type": "Tackle", "outcome": "Lost Out"}),
+             (3, 2, "A", "A", "Pass", 7.0, 36.0, {"pass_type": "Goal Kick", "outcome": "Incomplete"}),
+             (4, 3, "B", "B", "Pass", 52.5, 63.0, {"pass_type": "Recovery"}))
+    ps = poss((1, "A", 1, "open_play"), (2, "A", 3, "goal_kick"), (3, "B", 4, "open_play"))
+    lab, row = label(ev, ps, possession=3)
+    assert lab == "ball_recovery" and row["prev_possession"] == 2 and row["regain_x"] == 52.5
 
 
 def test_goalkeeper_hold_vs_punch():

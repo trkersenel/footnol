@@ -22,9 +22,14 @@ event is ``e1``:
 9. ``unknown`` - nothing above.
 
 Rules 3-8 look at the **evidence window**: the ``WINDOW`` on-ball events before ``e1`` (any team,
-same period, ordered by StatsBomb event ``index`` - never by timestamp) and ``e1`` itself. Regain
-events are often filed in the *opponent's* possession (only about a third of Interceptions and under
-half of Duels sit in the winner's own possession), so ``e1`` alone is not enough.
+same period, ordered by StatsBomb event ``index`` - never by timestamp) that belong to the previous
+possession or to this one, and ``e1`` itself. Regain events are often filed in the *opponent's*
+possession (only about a third of Interceptions and under half of Duels sit in the winner's own
+possession), so ``e1`` alone is not enough; events of any earlier possession are never evidence (an
+opponent's Dispossessed before their own goal kick says nothing about how the goal kick was won back).
+
+Regain location: the evidence event, except for ``opponent_error``, where the evidence is the opponent's
+mistake and the location is T's first located touch after it (``own_touch_after_error``); else ``e1``.
 
 Coordinates: StatsBomb records each event in the acting team's frame. Opponent events are mirrored
 (x -> 120 - x, y -> 80 - y) into T's frame. Missing locations stay missing.
@@ -137,7 +142,10 @@ def classify_match(events: pd.DataFrame, possessions: pd.DataFrame, window: int 
             if len(pe):
                 out["prev_end_x"], out["prev_end_y"] = _mirror(pe.iloc[-1]["location_x"], pe.iloc[-1]["location_y"],
                                                                prev_team != p.team)
-        win = pd.concat([before.iloc[-window:], e1.to_frame().T]) if window > 0 else e1.to_frame().T
+        recent = before.iloc[-window:] if window > 0 else before.iloc[:0]
+        if prev is not None:                                # never evidence from an earlier possession
+            recent = recent[recent["possession"].isin([prev["possession"], p.possession])]
+        win = pd.concat([recent, e1.to_frame().T])
         if p.origin in RESTART_TYPES or p.origin == "drop_ball":
             label, broad, evid = "restart", "restart", e1
         elif prev is None:                                  # nothing earlier in the period: team change unknown
@@ -152,9 +160,16 @@ def classify_match(events: pd.DataFrame, possessions: pd.DataFrame, window: int 
             by_opp = evid["team"] != p.team
             out.update(evidence_event_id=evid["event_id"], evidence_event_type=evid["event_type"],
                        evidence_index=evid["index"], evidence_by_opponent=bool(by_opp))
-            rx, ry = _mirror(evid["location_x"], evid["location_y"], by_opp)
-            if pd.notna(rx) and pd.notna(ry):
-                out.update(regain_x=rx, regain_y=ry, regain_location_source="evidence_event")
+            if label == "opponent_error":                   # where T first touched the ball after the mistake
+                touch = win[(win["team"] == p.team) & (win["index"] > evid["index"]) & win["location_x"].notna()
+                            & win["location_y"].notna()]
+                if len(touch):
+                    out.update(regain_x=touch.iloc[0]["location_x"], regain_y=touch.iloc[0]["location_y"],
+                               regain_location_source="own_touch_after_error")
+            else:
+                rx, ry = _mirror(evid["location_x"], evid["location_y"], by_opp)
+                if pd.notna(rx) and pd.notna(ry):
+                    out.update(regain_x=rx, regain_y=ry, regain_location_source="evidence_event")
         if "regain_location_source" not in out and pd.notna(e1["location_x"]) and pd.notna(e1["location_y"]):
             out.update(regain_x=e1["location_x"], regain_y=e1["location_y"], regain_location_source="first_event")
         out.setdefault("regain_location_source", "missing")

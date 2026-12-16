@@ -13,9 +13,11 @@ data/processed/visualizations/regains_*.png.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
+from pathlib import Path
 
 import matplotlib
 
@@ -61,8 +63,8 @@ def jsonable(obj):
 
 def classify_all(store: SeasonStore, match_ids) -> pd.DataFrame:
     path, stamp = OUT / "regains.parquet", OUT / "regains_version.json"
-    if path.exists() and stamp.exists() and json.loads(stamp.read_text()).get("pipeline") == PIPELINE_VERSION \
-            and json.loads(stamp.read_text()).get("rules_sha") == P._digest(rg.__doc__):
+    key = {"pipeline": PIPELINE_VERSION, "rules_sha": hashlib.sha256(Path(rg.__file__).read_bytes()).hexdigest()}
+    if path.exists() and stamp.exists() and json.loads(stamp.read_text()) == key:   # rebuilt if regains.py changes
         return pd.read_parquet(path)
     out = []
     for m in match_ids:
@@ -72,7 +74,7 @@ def classify_all(store: SeasonStore, match_ids) -> pd.DataFrame:
     r = pd.concat(out, ignore_index=True)
     OUT.mkdir(parents=True, exist_ok=True)
     r.to_parquet(path)
-    stamp.write_text(json.dumps({"pipeline": PIPELINE_VERSION, "rules_sha": P._digest(rg.__doc__)}))
+    stamp.write_text(json.dumps(key))
     return r
 
 
@@ -133,6 +135,8 @@ def main() -> None:
     S["counts"]["main_by_type"] = df["regain_type"].value_counts().to_dict()
     S["counts"]["main_by_third"] = df["regain_third"].value_counts().to_dict()
     S["counts"]["main_type_by_third"] = pd.crosstab(df["regain_type"], df["regain_third"]).to_dict()
+    S["counts"]["main_regain_third_equals_first_event_third"] = float((df["regain_third"] == df["first_event_third"]).mean())
+    S["counts"]["main_regain_vs_first_event_gap_over_20yd"] = int(((df["first_event_x"] - df["regain_x"]).abs() > 20).sum())
 
     # 2. descriptive (full season, all 380 matches) -----------------------------------------------------
     by_type = ra.group_summary(df, "regain_type")
@@ -222,6 +226,10 @@ def main() -> None:
     add("exclude same-team and unknown starts", keep(train), keep(val))
     add("zones in quarters (30/60/90)", train, val, {"regain_type": EXT["regain_type"], "regain_quarter": "q1"})
     add("zones in halves", train, val, {"regain_type": EXT["regain_type"], "regain_half": "own_half"})
+    for col, name in (("first_event_third", "third of the first own event"),
+                      ("prev_end_third", "third where the previous possession ended")):
+        ok_tr, ok_va = train[train[col].notna()], val[val[col].notna()]
+        add(f"zone = {name}", ok_tr, ok_va, {"regain_type": EXT["regain_type"], col: "defensive"})
     for th in ("defensive", "attacking"):
         add(f"{th}-third regains only (type)", train[train["regain_third"] == th], val[val["regain_third"] == th],
             {"regain_type": EXT["regain_type"]})
@@ -266,8 +274,9 @@ def main() -> None:
     ra.group_summary(ts, "regain_third").to_csv(OUT / f"{team.lower()}_by_third.csv", index=False)
     ra.group_summary(ts, ["regain_third", "game_state"], n_boot=500).to_csv(OUT / f"{team.lower()}_third_x_game_state.csv", index=False)
     ra.group_summary(ts, "regain_type").to_csv(OUT / f"{team.lower()}_by_type.csv", index=False)
+    # no opponent dummies: 19 levels on 38 matches leave < 10% of bootstrap resamples full rank
     terms = {"regain_type": EXT["regain_type"], "regain_third": EXT["regain_third"], "game_state": "level",
-             "minute_window": "P1 0-15", "is_home": False, "opponent": sorted(ts["opponent"].unique())[0]}
+             "minute_window": "P1 0-15", "is_home": False}
     ra.subset_effects(ts, PRIMARY, terms).to_csv(OUT / f"{team.lower()}_effects.csv")
     tm = df.groupby(["team", "match_id"]).agg(value=("regain_third", lambda s: float((s == "attacking").mean())),
                                               directness=(PRIMARY, "mean")).reset_index()

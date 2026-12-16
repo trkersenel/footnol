@@ -186,6 +186,8 @@ def subset_effects(df: pd.DataFrame, outcome: str, terms: dict, n_boot: int = 10
         rows = np.concatenate([idx[k] for k in rng.choice(ids, size=len(ids), replace=True)])
         if te.design_rank_ok(X[rows]):
             boots.append(np.linalg.lstsq(X[rows], y[rows], rcond=None)[0])
+    if len(boots) < 0.9 * n_boot:     # e.g. 19 opponent dummies on 38 matches: most resamples lose a level
+        raise ValueError(f"only {len(boots)} of {n_boot} bootstrap designs are full rank: too many terms for this subset")
     b = np.array(boots)
     return pd.DataFrame({"estimate": beta, "lo": np.quantile(b, 0.025, axis=0), "hi": np.quantile(b, 0.975, axis=0)},
                         index=names).assign(resamples=len(b))

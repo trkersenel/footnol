@@ -5,7 +5,8 @@
 Generated outputs stay git-ignored in data/processed/; only these small,
 deliberately chosen copies are committed so the README and docs render on GitHub.
 Run scripts/day1_analysis.py, scripts/metrica_exploration.py, scripts/possession_analysis.py
-scripts/run_pattern_discovery.py scripts/run_open_play_discovery.py and scripts/run_directness_analysis.py first.
+scripts/run_pattern_discovery.py scripts/run_open_play_discovery.py, scripts/run_directness_analysis.py and
+scripts/run_regain_analysis.py first.
 """
 
 from __future__ import annotations
@@ -33,6 +34,14 @@ SHOWCASE = [
     "directness_team_effects.png",
     "directness_arsenal_by_context.png",
     "directness_sensitivity.png",
+    "regains_heatmap_league.png",
+    "regains_heatmap_arsenal.png",
+    "regains_directness_by_type.png",
+    "regains_directness_by_zone.png",
+    "regains_type_by_zone.png",
+    "regains_arsenal_vs_league.png",
+    "regains_match_variation.png",
+    "regains_model_comparison.png",
 ]
 MAX_WIDTH = 1100
 
