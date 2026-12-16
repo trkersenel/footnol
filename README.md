@@ -16,7 +16,29 @@ discovery is the goal.
 AI Tactical Assistant (evidence-based answers built on the modules above; no LLM until there is real
 analysis for it to explain).
 
-## Current stage: Day 5 (continuous open-play directness and team differences)
+## Current stage: Day 6 (possession regain and context)
+
+**Day 6** ([docs/DAY6_REPORT.md](docs/DAY6_REPORT.md), [methodology](docs/REGAIN_METHODOLOGY.md),
+[plan](docs/DAY6_PLAN.md)):
+
+* **How each possession began:** a conservative, rule-based label from StatsBomb events (interception,
+  tackle/duel won, opponent error, ball recovery, goalkeeper, restart, same team, unknown) read from a
+  short evidence window, because the winning event is often filed in the opponent's possession. Three
+  rule problems found by reading event sequences by hand were fixed before the results.
+* **Where:** regain location, first own event and end of the previous possession kept as separate fields;
+  opponent events mirrored; nothing missing is filled with zero.
+* **Result:** in 28,631 open-play possessions, regain *location* is associated with path directness far
+  more than regain *type* (out-of-sample R² 0.004 → 0.092, mostly from the third). The location is in
+  effect the start location and the association is largely pitch geometry. Only goalkeeper possessions
+  stand out by type. Day 5's team differences barely move; **Arsenal's regain profile is close to the
+  league's**. The test matches were re-used (third time), so nothing is called confirmed.
+
+<p>
+<img src="docs/images/regains_directness_by_type.png" width="48%" alt="Path directness by regain type">
+<img src="docs/images/regains_type_by_zone.png" width="48%" alt="Regain type x regain third">
+</p>
+
+## Day 5 (continuous open-play directness and team differences)
 
 **Day 5** ([docs/DAY5_REPORT.md](docs/DAY5_REPORT.md), [methodology](docs/DIRECTNESS_METHODOLOGY.md)):
 
@@ -95,9 +117,9 @@ analysis for it to explain).
 **Day 1:** StatsBomb loader (62-column schema, validation), match metrics, pass/shot maps, event
 heatmap, passing network, Metrica tracking exploration.
 
-207 tests (local run) and a Ruff lint run. CI runs both on Ubuntu and macOS (Apple Silicon); the macOS
+236 tests (local run) and a Ruff lint run. CI runs both on Ubuntu and macOS (Apple Silicon); the macOS
 job is sometimes cancelled when GitHub cannot assign a runner, so check the Actions tab for the status of
-a given commit (Day 5 status: DAY5_REPORT §13).
+a given commit (Day 5 status: DAY5_REPORT §13; Day 6: DAY6_REPORT §13).
 
 **Demo data:** Arsenal, Premier League 2015/16. Arsenal has complete 2003/04 and 2015/16 seasons in
 StatsBomb Open Data; 2015/16 is the only one released with the whole league. **There is no free
@@ -187,6 +209,12 @@ python scripts/run_directness_analysis.py --stage develop
 python scripts/run_directness_analysis.py --stage test
 ```
 
+Day 6 (regains; pipeline v2.9; uses Day 5's frozen winsor limits; about 9 minutes, 1.2 GB peak):
+
+```bash
+python scripts/run_regain_analysis.py
+```
+
 About 2 minutes and 1.3 GB peak memory; tables in `data/processed/clustering/`, figures `clusters_*.png`.
 
 1. Arsenal's 38 matches (idempotent; re-runs skip finished matches).
@@ -249,6 +277,9 @@ selection), `scripts/` (reproducible runs outside notebooks), `data/raw/metrica/
 
 | Document | Content |
 |---|---|
+| [docs/DAY6_REPORT.md](docs/DAY6_REPORT.md) | Day 6 report: regain types and locations, models, Arsenal, sensitivity |
+| [docs/REGAIN_METHODOLOGY.md](docs/REGAIN_METHODOLOGY.md) | regain rules, evidence window, locations, manual inspection, statistics, split history |
+| [docs/DAY6_PLAN.md](docs/DAY6_PLAN.md) | Day 6 plan written before the analysis |
 | [docs/DAY2_REPORT.md](docs/DAY2_REPORT.md) | Day 2 report: coverage, season metrics, possessions, tests, open issues |
 | [docs/SEASON_ANALYSIS.md](docs/SEASON_ANALYSIS.md) | season pipeline, Team/Player Intelligence v1, league baseline, possession answers |
 | [docs/POSSESSION_METHODOLOGY.md](docs/POSSESSION_METHODOLOGY.md) | possession segmentation, edge cases, features, outcomes, validation |

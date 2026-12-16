@@ -36,7 +36,7 @@ Conventions used in this file:
 * **Not direction-normalised:** teams switch ends at half-time. `normalise_direction` rotates the
   periods in which the team attacks right to left, so the result matches the StatsBomb convention.
 
-## 2. Events: `StatsBombLoader.events(match_id)` (62 columns)
+## 2. Events: `StatsBombLoader.events(match_id)` (65 columns)
 
 | Column | Type | Definition | When missing |
 |---|---|---|---|
@@ -79,6 +79,9 @@ Conventions used in this file:
 | `tactics_formation` | Int64 | e.g. 4231 | only Starting XI / Tactical Shift |
 | `tactics_lineup` | list[dict] | 11 x `{player_id, player, position, jersey_number}` | only Starting XI / Tactical Shift |
 | `related_events` | list[str] | linked event ids | some events |
+| `detail_type` | str | `type.name` of the event's type-specific object: Duel type (Tackle, Aerial Lost), Goal Keeper type (Collected, Shot Saved, Punch, Keeper Sweeper, ...) (pipeline 2.9) | events without such a type |
+| `ball_recovery_offensive` | bool | Ball Recovery flagged offensive (2.9) | False when absent |
+| `ball_recovery_failure` | bool | Ball Recovery flagged as a recovery failure (2.9) | False when absent |
 | `raw` | dict | the untouched JSON event (only with `include_raw=True`) | opt-in |
 
 Anything not listed is still available in the raw JSON: `loader.events_raw(match_id)` or
@@ -157,7 +160,7 @@ dtypes above, including nullable integers and NaN vs 0).
 
 | Table | Rows | Content |
 |---|---|---|
-| `events` | one per event | the 62-column event schema (section 2) |
+| `events` | one per event | the 65-column event schema (section 2; 62 before pipeline 2.9) |
 | `lineups` | one per player on the team sheet | section 3 |
 | `team_match` | 2 per match | `team_match_summary`: passes, completed, completion %, shots, on target, shot goals, own goals for, goals, xG, npxG, two possession estimates |
 | `player_match` | one per player who appeared | `player_match_summary`: minutes (events), passes, completed, shots, on target, goals, assists, key passes, chances created, xG, main position |
@@ -251,3 +254,30 @@ Written to `data/processed/directness/` (git-ignored).
 | `frozen_model.json`, `final_test_results.json` | confirmatory plan (hashed) and its test result |
 | `test_team_effects_adjusted.csv` | team effects on test matches only |
 | `season_team_effects_{raw,adjusted,vertical_speed,forward_pass_ratio}.csv`, `season_context_coefficients.csv`, `season_arsenal_by_context.csv`, `season_descriptive.json` | full-season descriptive results (after the confirmatory test) |
+
+## 15. Regain outputs (`scripts/run_regain_analysis.py`, Day 6)
+
+Written to `data/processed/regains/` (git-ignored). Definitions: `docs/REGAIN_METHODOLOGY.md`.
+
+| Column (`regains.parquet`, one row per possession) | Definition | When missing |
+|---|---|---|
+| `regain_type` | restart, same_team, goalkeeper, interception, tackle_duel, opponent_error, ball_recovery, loose_ball_other, unknown (first rule that matches) | never |
+| `regain_type_broad` | same with any Interception / Tackle outcome accepted | never |
+| `evidence_event_id/_type/_index`, `evidence_by_opponent` | the event behind the label | same_team, unknown |
+| `prev_possession`, `prev_possession_team`, `prev_is_opponent` | previous possession (last on-ball event before the start with another id, same period) | first possession of a period |
+| `regain_x/y`, `regain_location_source` | where the ball was won, in the team's frame (evidence event / own touch after an opponent error / first own event) | source `missing` when no location |
+| `first_event_x/y` | first own on-ball event | event without location |
+| `prev_end_x/y` | last located event of the previous possession by its team, mirrored if the opponent's | no previous possession or no location |
+
+`possession_context.parquet` adds the Day 5 context and outcomes plus `regain_third`, `regain_zone`
+(third/channel), `regain_quarter`, `regain_half`, `regain_distance_to_goal`, `first_event_third`,
+`prev_end_third`, `entered_final_third`.
+
+| File | Content |
+|---|---|
+| `summary.json` | counts, split, Cramér's V, interaction check, team effects with/without regain terms, re-used test result |
+| `summary_by_{type,third,zone}.csv`, `summary_<a>_x_<b>.csv` | group summaries (n, matches, medians, means with 95% match-bootstrap intervals, `small` flag) |
+| `model_comparison_validation.csv`, `sensitivity_validation.csv` | baseline vs extended on validation matches |
+| `term_effects_train*.csv`, `context_coefficients_base_vs_ext.csv`, `leave_one_team_out_train.csv`, `interaction_cells_train.csv` | training-match coefficients |
+| `strict_vs_broad.csv`, `type_by_evidence_event.csv`, `open_play_type_by_team.csv` | classification checks |
+| `arsenal_*.csv`, `team_match_regain_variation.csv` | Arsenal case study and match-to-match variation |
