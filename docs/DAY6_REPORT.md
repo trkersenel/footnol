@@ -284,8 +284,14 @@ subsets (≈ 1,000 possessions in a season, ≈ 200 in validation).
   `tests/test_regain_context.py` (3), `tests/test_regain_analysis.py` (8), `docs/DAY6_PLAN.md`,
   `docs/REGAIN_METHODOLOGY.md`, this report. Changed: `data/loader.py` (3 event columns),
   `pipeline/season.py` (v2.9), `scripts/export_docs_images.py` (8 regain figures in `docs/images/`).
-* Tests: 236 passed locally (207 before Day 6 + 29 new), Ruff clean, Python 3.11. CI status:
-  see the note added after the push below.
+* Tests: 236 passed locally (207 before Day 6 + 29 new), Ruff clean, Python 3.11; a fresh clone with no
+  data: 234 passed, 2 skipped (the two real-match integration tests need cached data).
+* **CI (GitHub Actions), status on 2026-12-16:** Ubuntu passed on all four Day 6 code commits. macOS
+  (Apple Silicon) **passed** on `fe504f2` (regain modules and tests) and was **cancelled** by GitHub
+  ("job was not acquired") on `2a1dbe5`, `91b977a` and `f90053c`, so those three workflow runs show
+  *failure*. The final Day 6 code (`91b977a` onwards) is therefore verified on Linux; on macOS only the
+  earlier `fe504f2` state was tested. The CI policy (macOS per push vs manual/scheduled) still awaits the
+  user's decision and was not changed.
 * Run: about 9 minutes (classification of 71,503 possessions about 6, cached in
   `data/processed/regains/regains.parquet` and rebuilt whenever `regains.py` or the pipeline version
   changes); peak memory 1.2 GB.
