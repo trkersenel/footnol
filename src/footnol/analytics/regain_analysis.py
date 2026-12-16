@@ -159,3 +159,33 @@ def leave_one_team_out(df: pd.DataFrame, outcome: str, teams: list[str], extende
         _, coef = te.fit(sub, outcome, rest, extra=extended)
         rows.append({"left_out": t, **coef[[n for n in coef.index if n.startswith(f"{term}[")]].to_dict()})
     return pd.DataFrame(rows).set_index("left_out")
+
+
+def subset_effects(df: pd.DataFrame, outcome: str, terms: dict, n_boot: int = 1000,
+                   seed: int = te.BOOT_SEED) -> pd.DataFrame:
+    """OLS with treatment-coded ``terms`` ({column: reference}) on a subset where team effects are
+    undefined (e.g. one team's possessions), with 95% match-bootstrap intervals."""
+    if df[[outcome, *terms]].isna().any().any():
+        raise ValueError("missing values: not imputed")
+    cols, names = [np.ones(len(df))], ["intercept"]
+    for c, ref in terms.items():
+        X, levels = te._treatment(df[c], ref)
+        cols.append(X)
+        names += [f"{c}[{lev}]" for lev in levels]
+    X = np.column_stack(cols)
+    if not te.design_rank_ok(X):
+        raise ValueError("rank deficient design on this subset")
+    y = df[outcome].to_numpy(float)
+    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    m = df["match_id"].to_numpy()
+    ids = np.unique(m)
+    idx = {k: np.flatnonzero(m == k) for k in ids}
+    rng = np.random.default_rng(seed)
+    boots = []
+    for _ in range(n_boot):
+        rows = np.concatenate([idx[k] for k in rng.choice(ids, size=len(ids), replace=True)])
+        if te.design_rank_ok(X[rows]):
+            boots.append(np.linalg.lstsq(X[rows], y[rows], rcond=None)[0])
+    b = np.array(boots)
+    return pd.DataFrame({"estimate": beta, "lo": np.quantile(b, 0.025, axis=0), "hi": np.quantile(b, 0.975, axis=0)},
+                        index=names).assign(resamples=len(b))

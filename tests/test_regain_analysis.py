@@ -92,3 +92,14 @@ def test_interaction_support_and_leave_one_team_out():
     assert ra.interaction_supported(df, min_cell=50) and not ra.interaction_supported(df, min_cell=10_000)
     loo = ra.leave_one_team_out(df, "path_directness", TEAMS, EXT, "regain_third")
     assert list(loo.index) == TEAMS and loo["regain_third[attacking]"].between(-0.2, -0.1).all()
+
+
+def test_subset_effects_on_one_team():
+    df = league(zone_matters=True, seed=4)
+    a = df[df["team"] == "A"]
+    t = ra.subset_effects(a, "path_directness", {"regain_third": "defensive", "regain_type": "ball_recovery"}, n_boot=50)
+    assert t.loc["regain_third[attacking]", "estimate"] == pytest.approx(-0.15, abs=0.03)
+    assert t.loc["regain_third[attacking]", "lo"] < t.loc["regain_third[attacking]", "estimate"] < t.loc["regain_third[attacking]", "hi"]
+    with pytest.raises(ValueError, match="rank deficient"):
+        ra.subset_effects(a[a["regain_third"] == "middle"].assign(x="k"), "path_directness", {"regain_third": "defensive",
+                                                                                                "x": "z"}, n_boot=5)
