@@ -316,10 +316,22 @@ that includes zero or lies just below it.
 * No new dependency. Day 5 / Day 6 code and outputs are unchanged.
 * **Local tests:**
   * 254 passed (236 before Day 7 + 18 new), Ruff clean, Python 3.11.
-  * A fresh clone with no data: see the note below this section.
+  * A fresh clone with no data: 252 passed, 2 skipped (the two real-match integration tests need cached
+    data).
 * Run: about 45 s and 1.3 GB peak memory (bootstraps use per-match cross-products).
-* **CI:** see the note below this section (GitHub Actions results are reported separately from the local
-  run).
+* **CI (GitHub Actions), status on 2026-12-16**, reported separately from the local run:
+
+  | Commit | Content | Ubuntu | macOS |
+  |---|---|---|---|
+  | `a367b97` | plan | passed | passed |
+  | `888bfa1` | modules and tests | passed | cancelled by GitHub ("job was not acquired") |
+  | `03806e0` | script and figures | passed | passed |
+  | `faed437` | reports and docs | passed | cancelled by GitHub |
+
+  The two cancelled macOS jobs make those workflow runs show *failure*. The Day 7 code
+  (`03806e0`; `faed437` changed only documentation, images and the image-export list) passed on both
+  platforms.
+* The CI policy question (macOS per push vs manual or scheduled) is still open and unchanged.
 
 ## 14. Reproduce
 
